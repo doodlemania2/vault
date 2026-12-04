@@ -31,10 +31,10 @@ jobs:
           set -eu
           net="vault-smoke-${{ github.run_id }}"
           docker network create "$net"
-          trap 'docker logs vault-smoke 2>&1 | tail -40 || true; docker rm -f vault-smoke vault-smoke-db >/dev/null 2>&1 || true; docker network rm "$net" >/dev/null 2>&1 || true' EXIT
+          trap 'docker logs vault-smoke 2>&1 | tail -40 || true; docker rm -f vault-smoke vault-smoke-db >/dev/null 2>&1 || true; docker volume rm "$net-data" >/dev/null 2>&1 || true; docker network rm "$net" >/dev/null 2>&1 || true' EXIT
           docker run -d --name vault-smoke-db --network "$net" -e POSTGRES_PASSWORD=smoke -e POSTGRES_DB=vault postgres:17
           for i in $(seq 1 30); do docker exec vault-smoke-db pg_isready -U postgres -d vault && break; sleep 2; done
-          docker run -d --name vault-smoke --network "$net" \
+          docker run -d --name vault-smoke --network "$net" -v "$net-data:/data" \
             -e DATABASE_URL=postgresql://postgres:smoke@vault-smoke-db/vault -e DOMAIN=http://localhost:80 \
             vault-ci:${{ github.sha }}
           ok=0
