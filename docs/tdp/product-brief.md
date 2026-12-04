@@ -11,16 +11,21 @@ the open `epic` issues on Forgejo; the overview is issue #89.
 
 | Question | Decision |
 | --- | --- |
-| What it is | A **hosted service that is part of family safety** (`doodlemania2/familysafe`): a family plan includes a hosted password vault |
+| What it is | A **free, open-source hosted password manager** from The Doodle Project, offered to anyone. Family safety users get a convenient sign-in; it is not bundled with, or dependent on, family safety |
 | What it is not | Not a home for the fleet's own secrets. OpenBao stays as it is, and no existing Vaultwarden instance moves onto the fork |
-| Server | A soft fork of dani-garcia/vaultwarden, kept current with the K3s `fork-sync` skill (remote `upstream`). The web vault is a fork of dani-garcia/bw_web_builds, in its own repo |
-| Browser extensions | **Our own implementation, not a fork**, compatible with the API the server speaks, in its own repo. Reason: Bitwarden's store-built extensions are now under its commercial license |
-| Tenants | Families. Sign-up, checkout and billing are shared with family safety and live there; the vault holds no payment data |
-| Hosting | Follows family safety's hosting (its ADR 0002, `doodlemania2/familysafe#5`); recorded here as `adr/0003` |
+| Price | **Completely free**, a loss leader. No plans, no billing, no lapse behaviour (#34, #73) |
+| Server | Soft fork of dani-garcia/vaultwarden on **Postgres (CNPG)**, merged from upstream by merge commit, never rebased. [adr/0001](adr/0001-stack-and-fork-method.md) |
+| Hosting | **One shared server** at `pw.thedoodleproject.com`, families as Organizations. [adr/0002](adr/0002-one-shared-server.md) |
+| Clients | **Fork of `bitwarden/clients`** (GPL-3.0 parts only; `/bitwarden_license/` excluded) for the web vault and the browser extension, in a separate repo, fully rebranded, GPL-3.0. [legal/0001-client-reuse.md](legal/0001-client-reuse.md) |
+| iOS | No native app at launch (App Store versus GPL). The web app (PWA) instead; later a from-scratch iOS AutoFill provider |
+| Sign-in | With the family safety account through **Claviger (OpenID Connect)**, using Vaultwarden's SSO. K3s creates the OIDC client at deploy. The master password (or passkey/PIN) still unlocks the vault |
+| Launch | **Server, extensions, web app and the product website ship together**, and launch waits for the extension store approvals |
+| Source | Everything is open source: developed on Forgejo, published as a read-only GitHub mirror |
+| Audit | Outreach drafted: Cure53 and Radically Open Security, and OSTIF. [research/audit-outreach.md](research/audit-outreach.md) |
+| Security releases | Upstream security releases merged and deployed within 24 hours; Derek told afterwards. Everything else waits for his pick |
 
-These replace the charter where they differ. In particular the charter's parish, school and booster-club tenants,
-its SSO presets for Entra ID, Google and Authentik, customer-owned domains, and its plan to fork Bitwarden's
-clients are not part of the plan now.
+Earlier the same day the plan said "our own implementation, not a fork" for the extension, and tenants were families on
+a paid plan with billing shared with family safety. The table above replaces both.
 
 ## Decisions (Derek, 2026-12-03)
 
@@ -34,24 +39,16 @@ clients are not part of the plan now.
 ## Rules that follow
 
 - Never change the server's crypto or the client protocol.
-- Nothing is taken from a Bitwarden store build or from its `bitwarden_license` code. What may be reused from
-  Bitwarden's GPL-3.0 source is a decision for Derek with a lawyer (issue #75); no extension code before it.
+- Nothing is taken from a Bitwarden store build or from `bitwarden_license`, ever. A CI guard fails on its header.
 - No "Bitwarden" in our name, logo or product strings. Credit Vaultwarden and Bitwarden as upstream.
-- Upstream security releases are adopted within days.
+- Upstream security releases are adopted within 24 hours.
+- Everything we publish stays AGPL (server) or GPL-3.0 (clients).
 
 ## Not decided yet
 
-Each has an issue; the overview (#89) lists them as open questions.
+Each has an issue; the overview (#89) lists them.
 
-- Stack and fork method: upstream's stack; the scaffold epic records the method as `adr/0001` (#2), including
-  whether security releases are adopted without Derek picking each change.
-- How families are hosted: one shared server with each family an Organization (recommended), or a server per
-  family (`adr/0002`, #16).
-- What the extension may reuse from Bitwarden's GPL source, and whether families may be pointed at Bitwarden's
-  official apps until our own clients exist (#75). The second decides whether launch waits for the extension.
-- Sign-in: with the family safety account (recommended) or separate vault accounts (#45); whether children get a
-  vault.
-- Bundle terms: in every family plan, an add-on or a higher tier; what happens to a vault when a plan lapses
-  (#34).
-- The vault's name within the family safety brand (#36).
-- Phone and desktop clients: after the extension; order and shape in #82.
+- The vault's name within the family safety brand, and the product website's address (#36, #71).
+- Children's accounts (#45): whether a child has a vault, and from what age.
+- Phone and desktop clients beyond the web app: order and shape in #82.
+- The lawyer's review of the decisions above (#66).
