@@ -1,0 +1,5 @@
+# Paths we do not change outside an upstream sync. Changing this list needs Derek's yes (adr/0001).
+src/crypto.rs
+src/auth*
+src/api/core/
+src/api/identity.rs
