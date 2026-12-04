@@ -45,7 +45,7 @@ jobs:
       - name: Tests
         run: |
           cargo test --features postgresql 2>&1 | tee test.log
-          passed=$(grep -E '^test result: ok\.' test.log | sed -E 's/.* ([0-9]+) passed.*/\1/' | paste -sd+ - | bc)
+          passed=$(grep -E '^test result: ok\.' test.log | sed -E 's/.* ([0-9]+) passed.*/\1/' | awk '{s+=$1} END {print s+0}')
           echo "tests passed: ${passed:-0}"
           # A green run that matched no tests verifies nothing (house rule).
           [ "${passed:-0}" -gt 0 ]
