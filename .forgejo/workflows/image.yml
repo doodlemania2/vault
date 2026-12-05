@@ -46,7 +46,7 @@ jobs:
           docker exec vault-smoke curl -fsS http://localhost:80/api/config | grep -q '"server"'
           echo "smoke ok"
       - name: Push (main only)
-        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         env:
           REG_USER: ${{ secrets.FLEET_REGISTRY_USERNAME }}
           REG_TOKEN: ${{ secrets.FLEET_REGISTRY_TOKEN }}
