@@ -1,0 +1,10 @@
+# Our own Semgrep rules (quality standard section 4, SAST). Run with the p/rust and p/secrets packs by
+# scripts/tdp/quality/run-semgrep.sh. Severity ERROR blocks a change, WARNING and INFO are advisory.
+rules:
+  - id: tdp-secret-name-in-log-macro
+    message: A log macro mentions a credential-like name. Log that the value exists, never the value itself.
+    severity: WARNING
+    languages: [generic]
+    paths:
+      include: ["*.rs"]
+    pattern-regex: '(?i)\b(?:trace|debug|info|warn|error)!\([^;]*\b(?:master_password|password_hash|access_token|refresh_token|api_key|private_key|client_secret|master_key)\b'

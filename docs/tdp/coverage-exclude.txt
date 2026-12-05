@@ -1,0 +1,6 @@
+# Files excluded from changed-line coverage (scripts/tdp/quality/changed-line-coverage.py). One glob per line,
+# matched with fnmatch against the repo-relative path. A reason after '#' is required. Test code is excluded
+# automatically (tests/ folders, *_test.rs, tests.rs, and #[cfg(test)] modules); do not list it here.
+#
+# Lowering coverage by excluding code needs Derek's yes. Upstream's files are not listed: the gate only looks at
+# lines our change adds or changes.

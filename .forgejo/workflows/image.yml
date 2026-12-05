@@ -64,6 +64,8 @@ jobs:
           [ "$ok" = 1 ] || { echo "server never answered /alive"; exit 1; }
           docker exec vault-smoke curl -fsS http://localhost:80/api/config | grep -q '"server"'
           echo "smoke ok"
+      - name: SBOM (CycloneDX via syft; kept as sbom.cdx.json, not published)
+        run: scripts/tdp/quality/sbom.sh "vault-ci:${{ github.sha }}" sbom.cdx.json
       - name: Push (main only)
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         env:

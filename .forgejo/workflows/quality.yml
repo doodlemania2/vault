@@ -1,0 +1,193 @@
+name: quality
+# The fleet quality standard's day-one gates for the code WE own or change (tdp-agent-skills standards/quality.md,
+# sections 1, 2, 4, 5, 9). Upstream's code is not our finding: scans look at what a change adds. Method, pins and how
+# to run the self-tests locally: docs/tdp/quality.md. Every gate script has a self-test that proves it goes red.
+# Portable: set the repo variable RUNNER_LIGHT=ubuntu-latest on the GitHub mirror.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: quality-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  QUALITY_BEFORE: ${{ github.event.before }}
+  SEMGREP_VERSION: "1.188.0"
+  CARGO_DENY_VERSION: "0.22.3"
+  CARGO_LLVM_COV_VERSION: "0.9.3"
+  CARGO_TERM_COLOR: never
+
+jobs:
+  secrets:
+    if: github.event.pull_request.user.login != 'dependabot[bot]'
+    runs-on: ${{ vars.RUNNER_LIGHT || 'tdp-k3s-vault' }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Install gitleaks (pinned, SHA-256 checked)
+        run: scripts/tdp/quality/install-tool.sh gitleaks
+      - name: Self-test (must prove the gate goes red)
+        run: scripts/tdp/quality/selftest-secrets.sh
+      - name: Scan the commits this change adds
+        run: scripts/tdp/quality/scan-secrets.sh
+
+  pii:
+    if: github.event.pull_request.user.login != 'dependabot[bot]'
+    runs-on: ${{ vars.RUNNER_LIGHT || 'tdp-k3s-vault' }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Python 3
+        run: command -v python3 >/dev/null || { SUDO=""; [ "$(id -u)" -ne 0 ] && SUDO="sudo"; $SUDO apt-get update && $SUDO apt-get install -y --no-install-recommends python3; }
+      - name: Self-test (must prove the gate goes red)
+        run: python3 -I scripts/tdp/quality/scan-committed-pii.py --self-test
+      - name: Scan the lines this change adds
+        run: python3 -I scripts/tdp/quality/scan-committed-pii.py
+
+  semgrep:
+    if: github.event.pull_request.user.login != 'dependabot[bot]'
+    runs-on: ${{ vars.RUNNER_LIGHT || 'tdp-k3s-vault' }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Install Semgrep OSS (exact version; pip does not hash-pin its dependencies)
+        run: |
+          SUDO=""; [ "$(id -u)" -ne 0 ] && SUDO="sudo"
+          $SUDO apt-get update
+          $SUDO apt-get install -y --no-install-recommends python3 python3-venv python3-pip
+          python3 -m venv "$HOME/semgrep-venv"
+          "$HOME/semgrep-venv/bin/pip" install --disable-pip-version-check "semgrep==${SEMGREP_VERSION}"
+          echo "$HOME/semgrep-venv/bin" >> "$GITHUB_PATH"
+      - name: Gate self-test (must prove the gate goes red)
+        run: python3 -I scripts/tdp/quality/gate-semgrep.py --self-test
+      - name: Semgrep on the changed files (p/rust, p/secrets, .semgrep/; ERROR blocks)
+        run: scripts/tdp/quality/run-semgrep.sh
+
+  deps:
+    if: github.event.pull_request.user.login != 'dependabot[bot]'
+    runs-on: ${{ vars.RUNNER_LIGHT || 'tdp-k3s-vault' }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Rust toolchain
+        run: scripts/tdp/quality/setup-rust.sh
+      - name: Install cargo-deny (exact version, crates.io checksums via --locked)
+        run: cargo install --locked --version "${CARGO_DENY_VERSION}" cargo-deny
+      - name: cargo deny (advisories, licenses, bans, sources; fails if the advisory DB cannot be fetched)
+        run: cargo deny check advisories licenses bans sources
+      - name: Install OSV-Scanner (pinned, SHA-256 checked)
+        run: scripts/tdp/quality/install-tool.sh osv-scanner
+      - name: OSV-Scanner on Cargo.lock (exit 128 nothing scanned and 127 error both fail)
+        run: osv-scanner scan source --lockfile Cargo.lock --config docs/tdp/osv-scanner.toml
+
+  changed-lines:
+    if: github.event.pull_request.user.login != 'dependabot[bot]'
+    runs-on: ${{ vars.RUNNER_LIGHT || 'tdp-k3s-vault' }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Python 3
+        run: command -v python3 >/dev/null || { SUDO=""; [ "$(id -u)" -ne 0 ] && SUDO="sudo"; $SUDO apt-get update && $SUDO apt-get install -y --no-install-recommends python3; }
+      - name: Self-tests (changed-line gate and floors guard must prove they go red)
+        run: |
+          python3 -I scripts/tdp/quality/changed-line-coverage.py --self-test
+          python3 -I scripts/tdp/quality/coverage-floors.py --self-test
+      - name: Does this run need coverage? (an internal check, so the job always reports success or failure)
+        id: need
+        run: |
+          base="$(scripts/tdp/quality/resolve-base.sh)"
+          rust=false
+          if git diff --name-only --diff-filter=AM "${base}...HEAD" -- src macros | grep -q '\.rs$'; then rust=true; fi
+          floor_null=$(python3 -I -c "import json;print(json.load(open('docs/tdp/coverage-floors.json'))['total']['lines'] is None)")
+          measure=false
+          # Measure when Rust changed, on a manual run, and on a trunk push while no floor is recorded yet.
+          if [ "$rust" = true ] || [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] || { [ "$GITHUB_EVENT_NAME" = push ] && [ "$floor_null" = True ]; }; then measure=true; fi
+          echo "base=$base rust_changed=$rust measure=$measure"
+          { echo "base=$base"; echo "rust=$rust"; echo "measure=$measure"; } >> "$GITHUB_OUTPUT"
+      - name: No Rust file changed (passes, and says so)
+        if: steps.need.outputs.rust != 'true'
+        run: python3 -I scripts/tdp/quality/changed-line-coverage.py --base "${{ steps.need.outputs.base }}"
+      - name: Rust toolchain
+        if: steps.need.outputs.measure == 'true'
+        run: scripts/tdp/quality/setup-rust.sh llvm-tools-preview
+      - name: Install cargo-llvm-cov (exact version)
+        if: steps.need.outputs.measure == 'true'
+        run: cargo install --locked --version "${CARGO_LLVM_COV_VERSION}" cargo-llvm-cov
+      - name: Tests with coverage (fails on zero tests)
+        if: steps.need.outputs.measure == 'true'
+        run: |
+          set -o pipefail
+          cargo llvm-cov --features postgresql --lcov --output-path lcov.info 2>&1 | tee cov.log
+          passed=$(grep -E '^test result: ok\.' cov.log | sed -E 's/.* ([0-9]+) passed.*/\1/' | awk '{s+=$1} END {print s+0}')
+          echo "tests passed: ${passed:-0}"
+          [ "${passed:-0}" -gt 0 ]
+      - name: Changed-line coverage (85% of changed lines; line coverage only, lcov carries no branch data)
+        if: steps.need.outputs.rust == 'true'
+        run: python3 -I scripts/tdp/quality/changed-line-coverage.py --lcov lcov.info --base "${{ steps.need.outputs.base }}"
+      - name: Coverage floors (report-only until a floor is recorded; then a drop below it fails)
+        if: steps.need.outputs.measure == 'true'
+        run: python3 -I scripts/tdp/quality/coverage-floors.py --check lcov.info
+
+  lint-extra:
+    if: github.event.pull_request.user.login != 'dependabot[bot]'
+    runs-on: ${{ vars.RUNNER_LIGHT || 'tdp-k3s-vault' }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: shellcheck over our shell scripts (warning and above; upstream's scripts are not ours)
+        run: |
+          SUDO=""; [ "$(id -u)" -ne 0 ] && SUDO="sudo"
+          $SUDO apt-get update
+          $SUDO apt-get install -y --no-install-recommends shellcheck
+          files=$(git ls-files 'scripts/tdp/*.sh')
+          echo "$files"
+          [ -n "$files" ]
+          # shellcheck disable=SC2086
+          shellcheck --severity=warning $files
+      - name: Install hadolint (pinned, SHA-256 checked)
+        run: scripts/tdp/quality/install-tool.sh hadolint
+      - name: hadolint over docker/Dockerfile.debian (upstream's .hadolint.yaml)
+        run: hadolint --config .hadolint.yaml docker/Dockerfile.debian
+
+  quality-ok:
+    if: always()
+    needs: [secrets, pii, semgrep, deps, changed-lines, lint-extra]
+    runs-on: ${{ vars.RUNNER_LIGHT || 'tdp-k3s-vault' }}
+    timeout-minutes: 5
+    steps:
+      - name: Every needed job succeeded (a skipped job counts as a failure, except a dependabot skip)
+        env:
+          DEP: ${{ github.event.pull_request.user.login }}
+          RESULTS: "secrets=${{ needs.secrets.result }} pii=${{ needs.pii.result }} semgrep=${{ needs.semgrep.result }} deps=${{ needs.deps.result }} changed-lines=${{ needs.changed-lines.result }} lint-extra=${{ needs.lint-extra.result }}"
+        run: |
+          echo "$RESULTS"
+          bad=0
+          for kv in $RESULTS; do
+            r="${kv#*=}"
+            if [ "$r" = "success" ]; then continue; fi
+            if [ "$r" = "skipped" ] && [ "$DEP" = "dependabot[bot]" ]; then continue; fi
+            echo "not green: $kv"; bad=1
+          done
+          exit "$bad"

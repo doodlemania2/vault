@@ -1,0 +1,10 @@
+# OSV-Scanner policy for Cargo.lock (quality standard section 4). Used by quality.yml, job `deps`.
+# The scanner blocks on ANY known vulnerability (stricter than the standard's HIGH/CRITICAL, because OSV's
+# severity data is patchy). Silence one only here, with BOTH a reason and an expiry (at most 90 days out):
+#
+# [[IgnoredVulns]]
+# id = "RUSTSEC-0000-0000"
+# ignoreUntil = 2027-03-01T00:00:00Z
+# reason = "not reachable: we do not call X"
+#
+# Mirror the id in deny.toml `advisories.ignore`. An expired entry makes the finding block again.

@@ -1,0 +1,9 @@
+{
+  "note": "Known-safe values for scripts/tdp/quality/scan-committed-pii.py. Every entry needs a reason in 'reasons'. Domains match the domain and its subdomains.",
+  "emailDomains": ["example.com", "example.org", "example.net", "test.invalid", "invalid", "localhost"],
+  "thedoodleprojectRoleLocalParts": ["admin", "support", "security", "abuse", "noreply", "no-reply", "postmaster", "hello", "info", "privacy", "legal", "press", "billing", "hostmaster", "webmaster"],
+  "emails": [],
+  "phones": [],
+  "paths": [],
+  "reasons": {}
+}
