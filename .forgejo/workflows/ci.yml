@@ -50,12 +50,27 @@ jobs:
           # A green run that matched no tests verifies nothing (house rule).
           [ "${passed:-0}" -gt 0 ]
 
+  guards:
+    if: github.event.pull_request.user.login != 'dependabot[bot]'
+    runs-on: ${{ vars.RUNNER_LIGHT || 'tdp-k3s-vault' }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Protected paths (docs/tdp/protected-paths.txt)
+        if: github.event_name == 'pull_request'
+        run: scripts/tdp/check-protected-paths.sh "origin/${{ github.base_ref }}"
+
   ci-ok:
     if: always()
-    needs: [rust]
+    needs: [rust, guards]
     runs-on: ${{ vars.RUNNER_LIGHT || 'tdp-k3s-vault' }}
     steps:
       - name: All required jobs passed (dependabot PRs are skipped, not failed)
         run: |
-          r="${{ needs.rust.result }}"
-          [ "$r" = "success" ] || { [ "$r" = "skipped" ] && [ "${{ github.event.pull_request.user.login }}" = "dependabot[bot]" ]; }
+          dep="${{ github.event.pull_request.user.login }}"
+          for r in "${{ needs.rust.result }}" "${{ needs.guards.result }}"; do
+            [ "$r" = "success" ] || { [ "$r" = "skipped" ] && [ "$dep" = "dependabot[bot]" ]; } || exit 1
+          done
