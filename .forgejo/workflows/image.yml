@@ -76,3 +76,23 @@ jobs:
           docker tag vault-ci:${{ github.sha }} "$IMAGE:main"
           docker push "$IMAGE:${{ github.sha }}"
           docker push "$IMAGE:main"
+
+  notify-failure:
+    # A failed image build on main reaches Derek's phone through the ntfy topic `vault`.
+    # Never the reason a run goes red: every path ends in a warning and exit 0.
+    needs: [image]
+    if: failure() && github.ref == 'refs/heads/main'
+    runs-on: ${{ vars.RUNNER_LIGHT || 'tdp-k3s-vault' }}
+    continue-on-error: true
+    steps:
+      - name: Post to ntfy
+        env:
+          NTFY_URL: ${{ secrets.NTFY_URL }}
+          SHA: ${{ github.sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          if [ -z "${NTFY_URL:-}" ]; then echo "::warning::NTFY_URL not set; no failure notice sent"; exit 0; fi
+          curl -fsS -m 20 -H "Title: vault image build failed" -H "Priority: high" -H "Tags: rotating_light" \
+            -d "vault ${SHA:0:8} image build failed: ${RUN_URL}" "$NTFY_URL" >/dev/null \
+            || echo "::warning::could not reach ntfy"
+          exit 0
