@@ -7,6 +7,11 @@ on:
   pull_request:
     paths: [Dockerfile, docker/**, src/**, migrations/**, Cargo.*, build.rs, .forgejo/workflows/image.yml]
   workflow_dispatch:
+    inputs:
+      web_vault_image:
+        description: "Our web vault image (git.cluster.thedoodleproject.net/fleet/vault-web:<sha>). Empty keeps upstream's web vault."
+        required: false
+        default: ""
 
 concurrency:
   group: image-${{ github.event.pull_request.number || github.ref }}
@@ -25,7 +30,21 @@ jobs:
         with:
           persist-credentials: false
       - name: Build (Postgres only)
-        run: docker build --build-arg DB=postgresql -t vault-ci:${{ github.sha }} .
+        env:
+          WEB_VAULT_IMAGE: ${{ github.event.inputs.web_vault_image }}
+          REG_USER: ${{ secrets.FLEET_REGISTRY_USERNAME }}
+          REG_TOKEN: ${{ secrets.FLEET_REGISTRY_TOKEN }}
+        run: |
+          set -eu
+          if [ -n "${WEB_VAULT_IMAGE:-}" ]; then
+            # Swap upstream's pinned web vault for ours without touching the Dockerfile (keeps upstream syncs clean).
+            echo "$REG_TOKEN" | docker login git.cluster.thedoodleproject.net -u "$REG_USER" --password-stdin
+            up=$(grep -m1 -o 'docker.io/vaultwarden/web-vault@sha256:[0-9a-f]*' Dockerfile)
+            docker buildx build --load --build-arg DB=postgresql \
+              --build-context "$up=docker-image://$WEB_VAULT_IMAGE" -t vault-ci:${{ github.sha }} .
+          else
+            docker build --build-arg DB=postgresql -t vault-ci:${{ github.sha }} .
+          fi
       - name: Smoke test against a real Postgres
         run: |
           set -eu
