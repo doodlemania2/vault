@@ -1,0 +1,76 @@
+name: ci
+# Our CI for the fork (E0, #4). Upstream's .github/workflows stay untouched and are not run here.
+# Portable: set the repo variable RUNNER_LIGHT=ubuntu-latest on the GitHub mirror.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  RUSTFLAGS: "-Dwarnings"
+  CARGO_TERM_COLOR: never
+
+jobs:
+  rust:
+    if: github.event.pull_request.user.login != 'dependabot[bot]'
+    runs-on: ${{ vars.RUNNER_LIGHT || 'tdp-k3s-vault' }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: System packages
+        run: |
+          SUDO=""; [ "$(id -u)" -ne 0 ] && SUDO="sudo"
+          $SUDO apt-get update
+          $SUDO apt-get install -y --no-install-recommends ca-certificates curl build-essential libpq-dev libssl-dev pkg-config
+      - name: Rust toolchain (from rust-toolchain.toml)
+        run: |
+          if ! command -v rustup >/dev/null; then
+            curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain none
+            echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+            export PATH="$HOME/.cargo/bin:$PATH"
+          fi
+          rustup show active-toolchain || rustup toolchain install --profile minimal --component rustfmt,clippy
+          rustc --version
+      - name: Format
+        run: cargo fmt --all -- --check
+      - name: Clippy (Postgres, the backend we build and test, adr/0001)
+        run: cargo clippy --features postgresql --all-targets
+      - name: Tests
+        run: |
+          cargo test --features postgresql 2>&1 | tee test.log
+          passed=$(grep -E '^test result: ok\.' test.log | sed -E 's/.* ([0-9]+) passed.*/\1/' | awk '{s+=$1} END {print s+0}')
+          echo "tests passed: ${passed:-0}"
+          # A green run that matched no tests verifies nothing (house rule).
+          [ "${passed:-0}" -gt 0 ]
+
+  guards:
+    if: github.event.pull_request.user.login != 'dependabot[bot]'
+    runs-on: ${{ vars.RUNNER_LIGHT || 'tdp-k3s-vault' }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Protected paths (docs/tdp/protected-paths.txt)
+        if: github.event_name == 'pull_request'
+        run: scripts/tdp/check-protected-paths.sh "origin/${{ github.base_ref }}"
+
+  ci-ok:
+    if: always()
+    needs: [rust, guards]
+    runs-on: ${{ vars.RUNNER_LIGHT || 'tdp-k3s-vault' }}
+    steps:
+      - name: All required jobs passed (dependabot PRs are skipped, not failed)
+        run: |
+          dep="${{ github.event.pull_request.user.login }}"
+          for r in "${{ needs.rust.result }}" "${{ needs.guards.result }}"; do
+            [ "$r" = "success" ] || { [ "$r" = "skipped" ] && [ "$dep" = "dependabot[bot]" ]; } || exit 1
+          done
