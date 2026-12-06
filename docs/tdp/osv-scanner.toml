@@ -4,12 +4,67 @@
 #
 # [[IgnoredVulns]]
 # id = "RUSTSEC-0000-0000"
-# ignoreUntil = 2027-03-01T00:00:00Z
+# effectiveUntil = 2027-03-01T00:00:00Z
 # reason = "not reachable: we do not call X"
 #
 # Mirror the id in deny.toml `advisories.ignore`. An expired entry makes the finding block again.
 
 [[IgnoredVulns]]
 id = "RUSTSEC-2023-0071"
-ignoreUntil = 2027-03-01T00:00:00Z
+effectiveUntil = 2027-03-01T00:00:00Z
 reason = "rsa 0.9 via openidconnect 4.1.0; no fixed 0.9.x; no RSA private-key operations on attacker input"
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0543"
+effectiveUntil = 2027-03-01T00:00:00Z
+reason = "chrono unmaintained notice, no upgrade exists, upstream dependency"
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0555"
+effectiveUntil = 2027-03-01T00:00:00Z
+reason = "chrono-tz unmaintained notice, no upgrade exists, upstream dependency"
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2025-0052"
+effectiveUntil = 2027-03-01T00:00:00Z
+reason = "async-std unmaintained notice, transitive, no upgrade path in upstream"
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0441"
+effectiveUntil = 2027-03-01T00:00:00Z
+reason = "pin-utils unmaintained notice, transitive, no upgrade path in upstream"
+
+[[IgnoredVulns]]
+id = "GHSA-g5x8-v2ch-gj2g"
+effectiveUntil = 2027-03-01T00:00:00Z
+reason = "false positive: Cargo.toml still says the crate version 1.0.0; the fixed releases (<=1.35.4) are older than the 2026.x code we build"
+
+[[IgnoredVulns]]
+id = "GHSA-h4hq-rgvh-wh27"
+effectiveUntil = 2027-03-01T00:00:00Z
+reason = "false positive: Cargo.toml still says the crate version 1.0.0; the fixed releases (<=1.35.4) are older than the 2026.x code we build"
+
+[[IgnoredVulns]]
+id = "GHSA-r32r-j5jq-3w4m"
+effectiveUntil = 2027-03-01T00:00:00Z
+reason = "false positive: Cargo.toml still says the crate version 1.0.0; the fixed releases (<=1.35.4) are older than the 2026.x code we build"
+
+[[IgnoredVulns]]
+id = "GHSA-v6pg-v89r-w8wr"
+effectiveUntil = 2027-03-01T00:00:00Z
+reason = "false positive: Cargo.toml still says the crate version 1.0.0; the fixed releases (<=1.35.4) are older than the 2026.x code we build"
+
+[[IgnoredVulns]]
+id = "GHSA-vprm-27pv-jp3w"
+effectiveUntil = 2027-03-01T00:00:00Z
+reason = "false positive: Cargo.toml still says the crate version 1.0.0; the fixed releases (<=1.35.4) are older than the 2026.x code we build"
+
+[[IgnoredVulns]]
+id = "GHSA-w9f8-m526-h7fh"
+effectiveUntil = 2027-03-01T00:00:00Z
+reason = "false positive: Cargo.toml still says the crate version 1.0.0; the fixed releases (<=1.35.4) are older than the 2026.x code we build"
+
+[[IgnoredVulns]]
+id = "GHSA-x7m9-mv49-fv73"
+effectiveUntil = 2027-03-01T00:00:00Z
+reason = "false positive: Cargo.toml still says the crate version 1.0.0; the fixed releases (<=1.35.4) are older than the 2026.x code we build"
