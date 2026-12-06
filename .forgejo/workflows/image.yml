@@ -7,6 +7,11 @@ on:
   pull_request:
     paths: [Dockerfile, docker/**, src/**, migrations/**, Cargo.*, build.rs, .forgejo/workflows/image.yml]
   workflow_dispatch:
+    inputs:
+      web_vault_image:
+        description: "Our web vault image (git.cluster.thedoodleproject.net/fleet/vault-web:<sha>). Empty keeps upstream's web vault."
+        required: false
+        default: ""
 
 concurrency:
   group: image-${{ github.event.pull_request.number || github.ref }}
@@ -18,14 +23,28 @@ env:
 jobs:
   image:
     if: github.event.pull_request.user.login != 'dependabot[bot]'
-    runs-on: ${{ vars.RUNNER_LIGHT || 'tdp-k3s-vault' }}
+    runs-on: ${{ vars.RUNNER_LIGHT || 'tdp-build-vault' }}
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Build (Postgres only)
-        run: docker build --build-arg DB=postgresql -t vault-ci:${{ github.sha }} .
+        env:
+          WEB_VAULT_IMAGE: ${{ github.event.inputs.web_vault_image }}
+          REG_USER: ${{ secrets.FLEET_REGISTRY_USERNAME }}
+          REG_TOKEN: ${{ secrets.FLEET_REGISTRY_TOKEN }}
+        run: |
+          set -eu
+          if [ -n "${WEB_VAULT_IMAGE:-}" ]; then
+            # Swap upstream's pinned web vault for ours without touching the Dockerfile (keeps upstream syncs clean).
+            echo "$REG_TOKEN" | docker login git.cluster.thedoodleproject.net -u "$REG_USER" --password-stdin
+            up=$(grep -m1 -o 'docker.io/vaultwarden/web-vault@sha256:[0-9a-f]*' Dockerfile)
+            docker buildx build --load --build-arg DB=postgresql \
+              --build-context "$up=docker-image://$WEB_VAULT_IMAGE" -t vault-ci:${{ github.sha }} .
+          else
+            docker build --build-arg DB=postgresql -t vault-ci:${{ github.sha }} .
+          fi
       - name: Smoke test against a real Postgres
         run: |
           set -eu
@@ -45,6 +64,8 @@ jobs:
           [ "$ok" = 1 ] || { echo "server never answered /alive"; exit 1; }
           docker exec vault-smoke curl -fsS http://localhost:80/api/config | grep -q '"server"'
           echo "smoke ok"
+      - name: SBOM (CycloneDX via syft; kept as sbom.cdx.json, not published)
+        run: scripts/tdp/quality/sbom.sh "vault-ci:${{ github.sha }}" sbom.cdx.json
       - name: Push (main only)
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         env:
@@ -57,3 +78,23 @@ jobs:
           docker tag vault-ci:${{ github.sha }} "$IMAGE:main"
           docker push "$IMAGE:${{ github.sha }}"
           docker push "$IMAGE:main"
+
+  notify-failure:
+    # A failed image build on main reaches Derek's phone through the ntfy topic `vault`.
+    # Never the reason a run goes red: every path ends in a warning and exit 0.
+    needs: [image]
+    if: failure() && github.ref == 'refs/heads/main'
+    runs-on: ${{ vars.RUNNER_LIGHT || 'tdp-k3s-vault' }}
+    continue-on-error: true
+    steps:
+      - name: Post to ntfy
+        env:
+          NTFY_URL: ${{ secrets.NTFY_URL }}
+          SHA: ${{ github.sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          if [ -z "${NTFY_URL:-}" ]; then echo "::warning::NTFY_URL not set; no failure notice sent"; exit 0; fi
+          curl -fsS -m 20 -H "Title: vault image build failed" -H "Priority: high" -H "Tags: rotating_light" \
+            -d "vault ${SHA:0:8} image build failed: ${RUN_URL}" "$NTFY_URL" >/dev/null \
+            || echo "::warning::could not reach ntfy"
+          exit 0

@@ -1,0 +1,66 @@
+# cargo-deny policy for the fork (quality standard section 4: dependency audit, licences).
+# Run: cargo deny check advisories licenses bans sources   (CI: .forgejo/workflows/quality.yml, job `deps`).
+# Upstream has no deny.toml, so this file never conflicts with a sync. Pinned cargo-deny version: quality.yml.
+# The advisory database is fetched on every run; if it cannot be fetched cargo-deny errors, so the job fails closed.
+
+[graph]
+# The backend we build and test (adr/0001). SQLite and MySQL stay out of the audited graph.
+features = ["postgresql"]
+
+[advisories]
+# Every advisory is an error (cargo-deny 0.22: vulnerability, unsound and notice advisories always fail).
+# unmaintained is checked for direct dependencies only, which is the default.
+yanked = "warn"
+# Allowlist rule: an entry needs a reason AND an expiry (an ISO date, YYYY-MM-DD, at most 90 days out).
+# Example: { id = "RUSTSEC-0000-0000", reason = "not reachable: we do not call X", expiry = "2027-03-01" }
+# An entry without both is rejected in review. Mirror the id in docs/tdp/osv-scanner.toml.
+ignore = [
+  # Expiry 2027-03-01 on each (cargo-deny has no expiry field; review before that date, then re-check upstream).
+  # Transitive via openidconnect 4.1.0 (pins rsa ^0.9); no fixed rsa 0.9.x exists. Our SSO verifies tokens, it does not
+  # sign with RSA, and the Marvin attack needs a timing oracle on private-key operations.
+  { id = "RUSTSEC-2023-0071", reason = "rsa 0.9 via openidconnect; no fix on 0.9; no RSA private-key operations on attacker input. Expires 2027-03-01" },
+  # chrono and chrono-tz: marked unmaintained, no safe upgrade exists; upstream Vaultwarden depends on both directly.
+  { id = "RUSTSEC-2026-0543", reason = "chrono unmaintained notice, no upgrade exists, upstream dependency. Expires 2027-03-01" },
+  { id = "RUSTSEC-2026-0555", reason = "chrono-tz unmaintained notice, no upgrade exists, upstream dependency. Expires 2027-03-01" },
+]
+# An ignore that no longer matches anything is reported, so stale entries do not pile up.
+unused-ignored-advisory = "warn"
+
+[licenses]
+# Permissive licences, plus GPL-3.0 and AGPL-3.0 because this repository is AGPL-3.0-only (LICENSE.txt).
+allow = [
+    "AGPL-3.0-only",
+    "AGPL-3.0-or-later",
+    "GPL-3.0-only",
+    "GPL-3.0-or-later",
+    "MIT",
+    "MIT-0",
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "Zlib",
+    "Unicode-3.0",
+    "Unicode-DFS-2016",
+    "CC0-1.0",
+    "0BSD",
+    "BSL-1.0",
+    "MPL-2.0",
+    "OpenSSL",
+    "CDLA-Permissive-2.0",
+]
+confidence-threshold = 0.8
+# A crate that needs a licence outside this list is added under `exceptions` with a comment, never by widening `allow`.
+exceptions = []
+
+[bans]
+multiple-versions = "warn"
+wildcards = "allow"
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+# Upstream's one git dependency (Cargo.toml: mimalloc, pinned by rev).
+allow-git = ["https://github.com/microsoft/mimalloc"]

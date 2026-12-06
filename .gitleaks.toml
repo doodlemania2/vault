@@ -1,0 +1,9 @@
+# gitleaks config for the fork (quality standard section 4, secret scan). Pinned version: scripts/tdp/quality/install-tool.sh.
+title = "vault fork"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Generated lockfile checksums are hex digests, not credentials."
+paths = ['''(^|/)Cargo\.lock$''']
