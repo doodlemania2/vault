@@ -23,7 +23,7 @@ env:
 jobs:
   image:
     if: github.event.pull_request.user.login != 'dependabot[bot]'
-    runs-on: ${{ vars.RUNNER_LIGHT || 'tdp-k3s-vault' }}
+    runs-on: ${{ vars.RUNNER_LIGHT || 'tdp-build-vault' }}
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
