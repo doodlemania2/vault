@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
     inputs:
       web_vault_image:
-        description: "Our web vault image (git.cluster.thedoodleproject.net/fleet/vault-web:<sha>). Empty keeps upstream's web vault."
+        description: "Our web vault image (git.cluster.thedoodleproject.net/fleet/vault-web:<sha>). Empty uses the repo variable WEB_VAULT_IMAGE, else upstream's web vault."
         required: false
         default: ""
 
@@ -31,7 +31,7 @@ jobs:
           persist-credentials: false
       - name: Build (Postgres only)
         env:
-          WEB_VAULT_IMAGE: ${{ github.event.inputs.web_vault_image }}
+          WEB_VAULT_IMAGE: ${{ github.event.inputs.web_vault_image || vars.WEB_VAULT_IMAGE }}
           REG_USER: ${{ secrets.FLEET_REGISTRY_USERNAME }}
           REG_TOKEN: ${{ secrets.FLEET_REGISTRY_TOKEN }}
         run: |
@@ -74,10 +74,15 @@ jobs:
         run: |
           if [ -z "${REG_TOKEN:-}" ]; then echo "registry secrets not set yet (ask K3s); not pushing"; exit 0; fi
           echo "$REG_TOKEN" | docker login git.cluster.thedoodleproject.net -u "$REG_USER" --password-stdin
-          docker tag vault-ci:${{ github.sha }} "$IMAGE:${{ github.sha }}"
+          # One unique tag per build, never overwritten: this registry deletes the old manifest when a tag is
+          # rewritten, which would remove the rollback target. Deploy by the digest printed below.
+          tag="sha-${{ github.sha }}-r${{ github.run_number }}"
+          docker tag vault-ci:${{ github.sha }} "$IMAGE:$tag"
           docker tag vault-ci:${{ github.sha }} "$IMAGE:main"
-          docker push "$IMAGE:${{ github.sha }}"
+          docker push "$IMAGE:$tag"
           docker push "$IMAGE:main"
+          echo "pushed $IMAGE:$tag"
+          docker inspect --format '{{index .RepoDigests 0}}' "$IMAGE:$tag" || true
 
   notify-failure:
     # A failed image build on main reaches Derek's phone through the ntfy topic `vault`.
