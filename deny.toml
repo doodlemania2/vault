@@ -14,7 +14,15 @@ yanked = "warn"
 # Allowlist rule: an entry needs a reason AND an expiry (an ISO date, YYYY-MM-DD, at most 90 days out).
 # Example: { id = "RUSTSEC-0000-0000", reason = "not reachable: we do not call X", expiry = "2027-03-01" }
 # An entry without both is rejected in review. Mirror the id in docs/tdp/osv-scanner.toml.
-ignore = []
+ignore = [
+  # Expiry 2027-03-01 on each (cargo-deny has no expiry field; review before that date, then re-check upstream).
+  # Transitive via openidconnect 4.1.0 (pins rsa ^0.9); no fixed rsa 0.9.x exists. Our SSO verifies tokens, it does not
+  # sign with RSA, and the Marvin attack needs a timing oracle on private-key operations.
+  { id = "RUSTSEC-2023-0071", reason = "rsa 0.9 via openidconnect; no fix on 0.9; no RSA private-key operations on attacker input. Expires 2027-03-01" },
+  # chrono and chrono-tz: marked unmaintained, no safe upgrade exists; upstream Vaultwarden depends on both directly.
+  { id = "RUSTSEC-2026-0543", reason = "chrono unmaintained notice, no upgrade exists, upstream dependency. Expires 2027-03-01" },
+  { id = "RUSTSEC-2026-0555", reason = "chrono-tz unmaintained notice, no upgrade exists, upstream dependency. Expires 2027-03-01" },
+]
 # An ignore that no longer matches anything is reported, so stale entries do not pile up.
 unused-ignored-advisory = "warn"
 

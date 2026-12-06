@@ -8,3 +8,8 @@
 # reason = "not reachable: we do not call X"
 #
 # Mirror the id in deny.toml `advisories.ignore`. An expired entry makes the finding block again.
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2023-0071"
+ignoreUntil = 2027-03-01T00:00:00Z
+reason = "rsa 0.9 via openidconnect 4.1.0; no fixed 0.9.x; no RSA private-key operations on attacker input"
