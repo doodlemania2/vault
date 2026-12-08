@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# shellcheck disable=SC2016  # the bash -c bodies are single-quoted on purpose; their $0/$1 are the arguments that follow
+
 # Official-client compatibility check (#12): drive the official Bitwarden CLI against a server of ours.
 # Needs a SYNTHETIC account that already exists on that server (register it once in the web vault):
 #   VAULT_URL=https://pw-staging.thedoodleproject.com VAULT_CHECK_EMAIL=... VAULT_CHECK_PASSWORD=... scripts/tdp/client-check.sh
