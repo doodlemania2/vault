@@ -1,0 +1,10 @@
+{
+  "alert": "vault-no-requests",
+  "description": "TDPVault has sent no request spans for 15 minutes (the outside watcher probes /alive every minute, so silence means the server or its telemetry is down).",
+  "severity": "critical",
+  "channels": ["ntfy-vault"],
+  "evalWindow": "15m0s",
+  "frequency": "1m0s",
+  "condition": { "aggregation": "count()", "filter": "", "op": "<", "target": 1, "targetUnit": "", "matchType": "all_the_times" },
+  "annotations": { "summary": "No request spans for 15 minutes.", "runbook": "docs/tdp/operations.md" }
+}

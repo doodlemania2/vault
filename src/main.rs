@@ -61,6 +61,7 @@ mod ratelimit;
 mod sso;
 mod sso_client;
 mod storage;
+mod tdp_otel;
 mod util;
 
 use crate::api::{
@@ -594,6 +595,10 @@ async fn launch_rocket(pool: db::DbPool, extra_debug: bool) -> Result<(), Error>
         .manage(Arc::clone(&WS_USERS))
         .manage(Arc::clone(&WS_ANONYMOUS_SUBSCRIPTIONS))
         .attach(util::AppHeaders())
+        .attach(rocket::fairing::AdHoc::on_ignite("TDP telemetry", async |r| match tdp_otel::init() {
+            Some(t) => r.attach(t),
+            None => r,
+        }))
         .attach(util::Cors())
         .attach(util::BetterLogging::new(extra_debug, basepath))
         .ignite()

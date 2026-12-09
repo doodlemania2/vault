@@ -1,0 +1,10 @@
+{
+  "alert": "vault-error-rate",
+  "description": "TDPVault is returning server errors (HTTP 5xx).",
+  "severity": "critical",
+  "channels": ["ntfy-vault"],
+  "evalWindow": "10m0s",
+  "frequency": "1m0s",
+  "condition": { "aggregation": "count()", "filter": "hasError = true", "op": ">", "target": 5, "targetUnit": "", "matchType": "at_least_once" },
+  "annotations": { "summary": "More than 5 server errors in 10 minutes.", "runbook": "docs/tdp/operations.md" }
+}
