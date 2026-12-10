@@ -1,0 +1,10 @@
+{
+  "alert": "vault-latency-p95",
+  "description": "TDPVault p95 request latency is above 1 s.",
+  "severity": "warning",
+  "channels": ["ntfy-vault"],
+  "evalWindow": "10m0s",
+  "frequency": "1m0s",
+  "condition": { "aggregation": "p95(durationNano)", "filter": "", "op": ">", "target": 1000000000, "targetUnit": "ns", "matchType": "all_the_times" },
+  "annotations": { "summary": "p95 request duration stayed above 1 s for 10 minutes.", "runbook": "docs/tdp/operations.md" }
+}
