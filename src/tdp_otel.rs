@@ -24,9 +24,21 @@ pub struct Telemetry {
 
 struct Started(Instant, SystemTime);
 
+/// The ignite fairing main.rs attaches: adds the telemetry fairing only when configured.
+pub fn ignite() -> rocket::fairing::AdHoc {
+    rocket::fairing::AdHoc::on_ignite("TDP telemetry", async |r| match init() {
+        Some(t) => r.attach(t),
+        None => r,
+    })
+}
+
 /// Returns a fairing when telemetry is configured, otherwise None.
 pub fn init() -> Option<Telemetry> {
-    let endpoint = std::env::var("OTEL_EXPORTER_OTLP_ENDPOINT").ok().filter(|v| !v.trim().is_empty())?;
+    init_with(std::env::var("OTEL_EXPORTER_OTLP_ENDPOINT").ok(), std::env::var("OTEL_SERVICE_NAME").ok())
+}
+
+fn init_with(endpoint: Option<String>, service: Option<String>) -> Option<Telemetry> {
+    let endpoint = endpoint.filter(|v| !v.trim().is_empty())?;
     let exporter = match SpanExporter::builder().with_http().with_protocol(Protocol::HttpBinary).build() {
         Ok(e) => e,
         Err(e) => {
@@ -34,7 +46,7 @@ pub fn init() -> Option<Telemetry> {
             return None;
         }
     };
-    let service = std::env::var("OTEL_SERVICE_NAME").unwrap_or_else(|_| "vault".to_owned());
+    let service = service.unwrap_or_else(|| "vault".to_owned());
     let provider = SdkTracerProvider::builder()
         .with_batch_exporter(exporter)
         .with_resource(Resource::builder().with_service_name(service).build())
@@ -81,5 +93,83 @@ impl Fairing for Telemetry {
             span.set_status(Status::error(format!("HTTP {status}")));
         }
         span.end();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use opentelemetry_sdk::trace::InMemorySpanExporter;
+    use rocket::{http::Status as HttpStatus, local::blocking::Client};
+
+    #[rocket::get("/item/<id>")]
+    fn item(id: u32) -> String {
+        id.to_string()
+    }
+
+    #[rocket::get("/boom")]
+    fn boom() -> HttpStatus {
+        HttpStatus::InternalServerError
+    }
+
+    fn client(exporter: &InMemorySpanExporter) -> Client {
+        let provider = SdkTracerProvider::builder().with_simple_exporter(exporter.clone()).build();
+        let telemetry = Telemetry {
+            tracer: provider.tracer("test"),
+            _provider: provider,
+        };
+        Client::tracked(rocket::build().mount("/", rocket::routes![item, boom]).attach(telemetry)).unwrap()
+    }
+
+    #[test]
+    fn not_configured_is_inert() {
+        assert!(init_with(None, None).is_none());
+        assert!(init_with(Some("   ".to_owned()), None).is_none());
+    }
+
+    #[test]
+    fn configured_builds_a_fairing() {
+        assert!(init_with(Some("http://127.0.0.1:9".to_owned()), Some("vault".to_owned())).is_some());
+        assert!(init_with(Some("http://127.0.0.1:9".to_owned()), None).is_some());
+    }
+
+    #[test]
+    fn ignite_fairing_is_named() {
+        assert_eq!(ignite().info().name, "TDP telemetry");
+        let client = Client::tracked(rocket::build().mount("/", rocket::routes![item]).attach(ignite())).unwrap();
+        assert_eq!(client.get("/item/7").dispatch().status(), HttpStatus::Ok);
+    }
+
+    #[test]
+    fn span_uses_route_template_not_the_real_path() {
+        let exporter = InMemorySpanExporter::default();
+        let client = client(&exporter);
+        assert_eq!(client.get("/item/4242?secret=x").dispatch().status(), HttpStatus::Ok);
+        let spans = exporter.get_finished_spans().unwrap();
+        assert_eq!(spans.len(), 1);
+        let span = &spans[0];
+        assert_eq!(span.name, "GET /item/<id>");
+        let dump = format!("{:?}", span.attributes);
+        assert!(dump.contains("/item/<id>") && dump.contains("200"));
+        assert!(!dump.contains("4242") && !dump.contains("secret"));
+        assert!(!matches!(span.status, Status::Error { .. }));
+    }
+
+    #[test]
+    fn server_errors_mark_the_span_as_error() {
+        let exporter = InMemorySpanExporter::default();
+        let client = client(&exporter);
+        assert_eq!(client.get("/boom").dispatch().status(), HttpStatus::InternalServerError);
+        let spans = exporter.get_finished_spans().unwrap();
+        assert!(matches!(spans[0].status, Status::Error { .. }));
+    }
+
+    #[test]
+    fn unmatched_routes_are_named_unmatched() {
+        let exporter = InMemorySpanExporter::default();
+        let client = client(&exporter);
+        assert_eq!(client.get("/nope/123").dispatch().status(), HttpStatus::NotFound);
+        let spans = exporter.get_finished_spans().unwrap();
+        assert_eq!(spans[0].name, "GET unmatched");
     }
 }

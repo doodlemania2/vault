@@ -419,3 +419,6 @@ missing_panics_doc = "allow"
 
 [lints]
 workspace = true
+
+[dev-dependencies]
+opentelemetry_sdk = { version = "0.33", features = ["testing"] }
