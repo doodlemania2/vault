@@ -1,0 +1,37 @@
+# Applies the SigNoz alert rules in scripts/signoz/ (manual only; dry run unless apply is ticked).
+# SIGNOZ_URL and SIGNOZ_API_KEY are repo secrets set by K3s; the key never reaches m4.
+name: signoz-rules
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: staging or production
+        default: staging
+      apply:
+        description: "true to send the rules, anything else is a dry run"
+        default: "false"
+
+permissions:
+  contents: read
+
+jobs:
+  rules:
+    runs-on: ${{ vars.RUNNER_LIGHT || 'tdp-k3s-vault' }}
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Rule self-test
+        run: node --test scripts/signoz/apply.test.mjs
+      - name: Apply rules
+        env:
+          SIGNOZ_URL: ${{ secrets.SIGNOZ_URL }}
+          SIGNOZ_API_KEY: ${{ secrets.SIGNOZ_API_KEY }}
+          TARGET_ENV: ${{ inputs.environment }}
+          DO_APPLY: ${{ inputs.apply }}
+        run: |
+          set -eu
+          args="--env $TARGET_ENV"
+          if [ "$DO_APPLY" = "true" ]; then args="$args --apply"; fi
+          node scripts/signoz/apply.mjs $args
