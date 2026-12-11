@@ -11,7 +11,7 @@ Status: DRAFT. The extension is not yet upload-ready; see "Blockers". No claims 
 - Privacy policy URL: https://tdpvault.app/privacy/
 - Support / homepage URL: https://tdpvault.app/
 - Support email: the contact address on https://tdpvault.app/privacy/
-- Server URL users enter: https://pw.thedoodleproject.com (production, pending; staging is https://pw-staging.thedoodleproject.com)
+- Server URL users enter: https://app.tdpvault.app (production, routed when production goes up; staging is https://pw-staging.thedoodleproject.com)
 - Source code: https://github.com/doodlemania2/vault-clients (read-only mirror, GPL-3.0)
 
 ## Long description

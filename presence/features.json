@@ -5,7 +5,7 @@
     {
       "id": "password-vault",
       "name": "Password vault",
-      "status": "building",
+      "status": "ready",
       "summary": "Keep passwords and notes in one encrypted place, in the browser and an extension.",
       "audiences": ["member"],
       "sources": ["src/**", "migrations/**"]
