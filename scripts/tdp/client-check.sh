@@ -23,7 +23,7 @@ step "sync" "${bw[@]}" sync
 name="check-$(date +%s)"
 step "create item" bash -c 'printf "%s" "{\"type\":1,\"name\":\"$1\",\"login\":{\"username\":\"u\",\"password\":\"p\"}}" | "$0" encode | "$0" create item' "${bw[0]}" "$name"
 step "list shows it" bash -c '"$0" list items --search "$1" | grep -q "$1"' "${bw[0]}" "$name"
-step "delete check items" bash -c '"$0" list items --search check- | jq -r ".[].id" | while read -r id; do "$0" delete item "$id" --permanent >/dev/null; done; ! "$0" list items --search "$1" | grep -q "$1"' "${bw[0]}" "$name"
+step "delete check items" bash -c '{ "$0" list items --search check-; "$0" list items --search "Example mail"; } | jq -r ".[].id" | while read -r id; do "$0" delete item "$id" --permanent >/dev/null; done; ! "$0" list items --search "$1" | grep -q "$1"' "${bw[0]}" "$name"
 step "logout" "${bw[@]}" logout
 echo "passed=$pass failed=$fail"
 [ "$pass" -gt 0 ] && [ "$fail" -eq 0 ]
