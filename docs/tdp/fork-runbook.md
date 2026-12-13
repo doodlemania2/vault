@@ -4,7 +4,7 @@ Method and reasons: [adr/0001](adr/0001-stack-and-fork-method.md). Patch ledger:
 `fork-sync` skill drives the same steps. The clients fork (separate repo) uses the same shape with `bitwarden/clients`
 and its own copy of this file.
 
-**Current:** synced to upstream **<tag, set by the first sync (#10)>**
+**Current:** synced to upstream **`d181d2a2`** (2026-12-13, server; no release tag yet, release 1.37.5 plus commits). Detail in [patches.md](patches.md#sync-point).
 
 ## Ordinary release (Derek picks the change)
 
