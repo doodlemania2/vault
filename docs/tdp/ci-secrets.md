@@ -13,3 +13,10 @@ write token. Without the read secret a pull-request build skips the login and bu
 TODO for K3s: create the two read-only secrets as repo secrets on `doodlemania2/vault`, and scope the write token down
 to what the push step needs. Every other workflow here (`ci`, `quality`, `release-signals`, `signoz-rules`) either has
 no registry login or runs only on `push` to main or manual dispatch; `ci` and `quality` use no secrets.
+
+Caveat: this stops accidental exposure of the write token to pull-request jobs. It is not a hard boundary. A same-repo
+pull request can edit the workflow itself and reference the secret directly. The real protection is that only trusted
+writers can open pull requests that receive secrets, and that K3s scopes the write token to what the push step needs.
+
+The image job uses a per-job `DOCKER_CONFIG` directory under `$RUNNER_TEMP` and ends with an `always()` step that runs
+`docker logout` and deletes that directory, so the token is not left in the runner's docker config.

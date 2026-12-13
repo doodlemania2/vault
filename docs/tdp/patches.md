@@ -6,7 +6,7 @@ link) or `merged-upstream`. Method: [adr/0001](adr/0001-stack-and-fork-method.md
 | Patch | Files touched | Why | Tests | Status |
 | --- | --- | --- | --- | --- |
 | OTLP request spans | `src/tdp_otel.rs` (new), `src/main.rs` (`mod tdp_otel;` and `.attach(tdp_otel::ignite())`), `Cargo.toml` (opentelemetry, opentelemetry_sdk, opentelemetry-otlp, plus the dev-dependency `opentelemetry_sdk` with `testing`), `Cargo.lock` | Request spans to SigNoz; inert without `OTEL_EXPORTER_OTLP_ENDPOINT` ([telemetry.md](telemetry.md)) | unit tests in `src/tdp_otel.rs` | ours-only |
-| HSTS fairing | `src/tdp_hsts.rs` (new), `src/main.rs` (`mod tdp_hsts;` and `.attach(tdp_hsts::HstsFairing)`) | Send `Strict-Transport-Security` from the app (audit H2) ([hsts.md](hsts.md)) | unit tests in `src/tdp_hsts.rs` | ours-only |
+| HSTS fairing | `src/tdp_hsts.rs` (new), `src/main.rs` (`mod tdp_hsts;` and `.attach(tdp_hsts::HstsFairing::from_env())`) | Send `Strict-Transport-Security` from the app (audit H2); env `TDP_HSTS=true` forces it, otherwise only behind `X-Forwarded-Proto: https` ([hsts.md](hsts.md)) | unit tests in `src/tdp_hsts.rs` | ours-only |
 
 ## Sync point
 

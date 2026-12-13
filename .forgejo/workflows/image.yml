@@ -29,6 +29,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Per-job docker config (registry token never lands in the runner's shared config)
+        run: |
+          set -eu
+          cfg="$RUNNER_TEMP/docker-config"
+          mkdir -p "$cfg"
+          echo "DOCKER_CONFIG=$cfg" >> "$GITHUB_ENV"
       - name: Build (Postgres only)
         env:
           WEB_VAULT_IMAGE: ${{ github.event.inputs.web_vault_image || vars.WEB_VAULT_IMAGE }}
@@ -94,6 +100,11 @@ jobs:
           docker push "$IMAGE:main"
           echo "pushed $IMAGE:$tag"
           docker inspect --format '{{index .RepoDigests 0}}' "$IMAGE:$tag" || true
+      - name: Remove registry credentials
+        if: always()
+        run: |
+          docker logout git.cluster.thedoodleproject.net || true
+          if [ -n "${DOCKER_CONFIG:-}" ]; then rm -rf "$DOCKER_CONFIG"; fi
 
   notify-failure:
     # A failed image build on main reaches Derek's phone through the ntfy topic `vault`.

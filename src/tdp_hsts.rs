@@ -50,6 +50,10 @@ impl Fairing for HstsFairing {
     }
 
     async fn on_response<'r>(&self, request: &'r Request<'_>, response: &mut Response<'r>) {
+        // Like AppHeaders in util.rs: add nothing to WebSocket upgrade responses (reverse proxies and CloudFlare).
+        if response.upgrade("websocket").is_some() {
+            return;
+        }
         if let Some(value) = hsts_header(request.headers().get_one("X-Forwarded-Proto"), self.force) {
             response.set_raw_header("Strict-Transport-Security", value);
         }
@@ -59,6 +63,42 @@ impl Fairing for HstsFairing {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use rocket::{http::Header, local::blocking::Client};
+
+    #[rocket::get("/")]
+    fn index() -> &'static str {
+        "ok"
+    }
+
+    fn client(force: bool) -> Client {
+        Client::tracked(rocket::build().mount("/", rocket::routes![index]).attach(HstsFairing {
+            force,
+        }))
+        .unwrap()
+    }
+
+    #[test]
+    fn forced_fairing_sets_header_on_plain_request() {
+        let response = client(true).get("/").dispatch();
+        assert_eq!(response.headers().get_one("Strict-Transport-Security"), Some(HSTS_VALUE));
+    }
+
+    #[test]
+    fn forwarded_https_sets_header_without_force() {
+        let response = client(false).get("/").header(Header::new("X-Forwarded-Proto", "https")).dispatch();
+        assert_eq!(response.headers().get_one("Strict-Transport-Security"), Some(HSTS_VALUE));
+    }
+
+    #[test]
+    fn plain_request_without_force_has_no_header() {
+        let response = client(false).get("/").dispatch();
+        assert_eq!(response.headers().get_one("Strict-Transport-Security"), None);
+    }
+
+    #[test]
+    fn from_env_builds_a_named_fairing() {
+        assert_eq!(HstsFairing::from_env().info().name, "TDP HSTS");
+    }
 
     #[test]
     fn https_forwarded_sends_header() {

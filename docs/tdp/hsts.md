@@ -6,6 +6,8 @@ Code: `src/tdp_hsts.rs`, a small Rocket fairing attached from `src/main.rs` next
 - the request carries `X-Forwarded-Proto: https` (the first entry wins when a chain of proxies is listed), or
 - the environment variable `TDP_HSTS` is `true` or `1`.
 
+WebSocket upgrade responses get no header, matching `AppHeaders` in `src/util.rs`.
+
 Deployment values: set `TDP_HSTS=true` in every TDPVault deployment (staging and production). Browsers ignore the
 header on plain http, so forcing it is safe and covers a proxy that does not forward the scheme. The deploy values
 live in K3s (`services/vault-staging`); TODO for K3s: add `TDP_HSTS=true` there.
