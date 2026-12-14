@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { loadRules, toPayload, validate, main } from './apply.mjs';
+import { loadRules, toPayload, validate, main, channelFor } from './apply.mjs';
 
 test('every rule file validates and scopes to service vault', () => {
   const rules = loadRules();
@@ -29,4 +29,12 @@ test('dry run sends nothing and --apply without keys fails', async () => {
   const out = [];
   assert.equal(await main([], {}, (m) => out.push(m)), 0);
   assert.equal(await main(['--apply'], {}, (m) => out.push(m)), 1);
+});
+
+test('production rules go to ntfy-vault-prod, staging to ntfy-vault', () => {
+  assert.equal(channelFor('production'), 'ntfy-vault-prod');
+  assert.equal(channelFor('staging'), 'ntfy-vault');
+  for (const r of loadRules()) {
+    assert.deepEqual(toPayload(r, 'production').condition.thresholds.spec[0].channels, ['ntfy-vault-prod']);
+  }
 });
