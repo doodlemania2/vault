@@ -4,6 +4,10 @@
 - Date: 2026-12-04
 - Decided by: Derek (issue #16: "One shared server - pw.thedoodleproject.com").
 
+- Update 2026-12-13: the hostname was `pw.thedoodleproject.com` when this was decided (the quote above is the issue title as
+  written). Production is now `https://app.tdpvault.app`; staging is `https://pw-staging.thedoodleproject.com`. The
+  cookie-scope consequence below was written for the old `thedoodleproject.com` host and no longer applies to production.
+
 ## Context
 
 The spike asked for a choice between (a) one shared server where each family is an Organization, (b) a server and
@@ -11,7 +15,7 @@ database per family, or (c) tenancy added inside the server.
 
 ## Decision
 
-**(a) One shared Vaultwarden instance at `https://pw.thedoodleproject.com`**, families as Organizations within it. Every
+**(a) One shared Vaultwarden instance at `https://app.tdpvault.app`**, families as Organizations within it. Every
 client (our extensions, the web app, later the iOS provider) uses that one address.
 
 - No server patch is needed for tenancy, which keeps the fork rebase-friendly. Option (c) is ruled out for that reason.
