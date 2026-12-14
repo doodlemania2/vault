@@ -12,9 +12,9 @@ confirm the production address is live before this page is published.
 
 ## The one thing to remember: your master password
 
-Your vault is locked with a **master password**. Everything in it is encrypted on your device before it is sent to
-the server, so the server holds only scrambled data. That also means **nobody at The Doodle Project can read your
-vault or reset your master password.** If you forget it, we cannot recover your items.
+Your vault is locked with a **master password**. Your items (logins, notes, attachment contents) are encrypted on your
+device before they leave it. Some account details are not: your email, name, organization membership, timestamps and
+attachment sizes. **Nobody at The Doodle Project can read your vault or reset your master password.** If you forget it, we cannot recover your items.
 
 Pick a long phrase you have not used anywhere else, and write it down somewhere safe at home until it is second nature.
 
@@ -86,8 +86,8 @@ sign-in again and complete that step.
 ## Turn on two-step login
 
 In **Settings**, then **Security**, then **Two-step login**, add an authenticator app (or a passkey or security key
-if you have one). Save the **recovery code** it shows you somewhere safe and apart from your vault; it is the only way
-back in if you lose the device.
+if you have one). The recovery code is not shown automatically: open **View recovery code** in the two-step login settings, and save it
+somewhere safe and apart from your vault. It is the only way back in if you lose the device.
 
 ## Share with your family
 

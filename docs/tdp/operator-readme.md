@@ -18,7 +18,7 @@ Start with [product-brief.md](product-brief.md) for what the product is and what
 | Production app | | `https://app.tdpvault.app` (not yet live; TODO(K3s): date) |
 | Staging app | | `https://pw-staging.thedoodleproject.com` |
 | Database | Postgres on the fleet's CNPG ([adr/0001](adr/0001-stack-and-fork-method.md)) | TODO(K3s): cluster and database name |
-| `/data` volume | | attachments, Send files, icon cache and `rsa_key.pem` (the key that signs sessions); a persistent volume. TODO(K3s): size and storage class (the 2026-12-13 audit read 5Gi for staging) |
+| `/data` volume | | attachments, Send files, icon cache and `rsa_key.pem` (the key that signs sessions); a persistent volume. TODO(K3s): size and storage class |
 | Deploy values | K3s repo, `services/vault-staging` | not in this repo |
 
 One shared server for every user, families as Organizations ([adr/0002](adr/0002-one-shared-server.md)). Sign-up is meant
@@ -51,24 +51,25 @@ ones this product depends on. "Deployed value" is what K3s sets and is not in th
 | `TDP_HSTS` | force `Strict-Transport-Security` even when no `X-Forwarded-Proto: https` arrives | unset | `true` wanted in every deployment; TODO(K3s): add it ([hsts.md](hsts.md)) |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | turns request spans on; unset means nothing starts | unset | `https://otlp.thedoodleproject.net` ([telemetry.md](telemetry.md)) |
 | `OTEL_EXPORTER_OTLP_HEADERS` | `Authorization=Bearer <key>` (secret, from the `vault-otlp` Secret) | unset | set by K3s |
+| `OTEL_EXPORTER_OTLP_PROTOCOL` | OTLP transport | | `http/protobuf` |
 | `OTEL_SERVICE_NAME` | service name in SigNoz | | `vault` |
 | `OTEL_RESOURCE_ATTRIBUTES` | `deployment.environment=staging` or `production` | | set by K3s |
 | `USER_ATTACHMENT_LIMIT`, `ORG_ATTACHMENT_LIMIT`, `USER_SEND_LIMIT` | storage caps per user and org | none | TODO(K3s): set all three (audit M5) |
-| `IP_HEADER`, `IP_HEADER_TRUSTED_PROXIES` | where the client IP comes from, and which proxies to trust | `X-Real-IP`, `local` | TODO(K3s) (audit M8) |
+| `IP_HEADER`, `IP_HEADER_TRUSTED_PROXIES` | where the client IP comes from, and which proxies to trust | `X-Real-IP`, `local` | staging sets `CF-Connecting-IP` (K3s `services/vault-staging`); confirm for production (audit M8) |
 
 Settings changed in the admin panel are written to `/data/config.json` and override the environment. Prefer environment
 values for everything above so the deploy repo stays the source of truth.
 
 ### Launch gate: open sign-up
 
-**Do not open sign-up on production until mail works.** The 2026-12-13 audit (M10): with open sign-up and no email
-verification, an attacker can register `victim@example.com` first with their own master password; when the victim later
-signs in through SSO the server can link them to the attacker's account. Before production `SIGNUPS_ALLOWED=true`:
+**Do not open sign-up on production until mail works** (2026-12-13 audit, M10). Before production `SIGNUPS_ALLOWED=true`:
 
 1. SMTP is configured and a test mail arrives (`SMTP_*`, `DOMAIN` correct).
 2. `SIGNUPS_VERIFY=true`.
 3. `SSO_SIGNUPS_MATCH_EMAIL` is decided and set on purpose (TODO(Derek)).
 4. Attachment and Send limits are set (above).
+5. `SIGNUPS_DOMAINS_WHITELIST` is empty, or you mean it to open sign-up. When non-empty it overrides
+   `SIGNUPS_ALLOWED=false` and opens sign-up for those domains; without `SIGNUPS_VERIFY` the address is unproven.
 
 Until then, keep `SIGNUPS_ALLOWED=false` and add people by invitation ([admin-guide.md](admin-guide.md)).
 
@@ -84,9 +85,7 @@ Until then, keep `SIGNUPS_ALLOWED=false` and add people by invitation ([admin-gu
 ## Backups and restore
 
 Facts from the repo: ADR 0002 says K3s provides backups including the attachments volume, and that restoring or deleting
-one family is a data operation. The 2026-12-13 audit read the K3s manifests as Longhorn backups of the `/data` volume to
-IDrive e2 and barman (gzip only, no encryption of our own) for Postgres. That is the audit's reading, not something this
-repo proves.
+one family is a data operation. Where and how backups are stored is K3s's to document; this repo does not prove it.
 
 A restore needs **both** the database and `/data` from the same point in time: the database holds users, password
 hashes, 2FA secrets and encrypted vault items; `/data` holds `rsa_key.pem` (signs user and admin sessions), attachments
@@ -144,7 +143,7 @@ channel exist.
 
 - Report a vulnerability: TODO(Derek): a security contact and policy for TDPVault. `SECURITY.md` in the repo root is
   upstream's and says Vaultwarden has no hosted service; it is not ours.
-- Upstream security releases are adopted within 24 hours ([fork-runbook.md](fork-runbook.md)).
+- The target for adopting upstream security releases is 24 hours ([fork-runbook.md](fork-runbook.md)).
 - Open audit findings and what has been fixed: the 2026-12-13 audit (kept outside the repo) and
   [security-regression-checks.md](security-regression-checks.md).
 

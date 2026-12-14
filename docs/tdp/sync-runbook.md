@@ -111,10 +111,10 @@ A branch named `sync/<anything>` is exempt from these gates, because the merged 
 | Changed-line coverage | `scripts/tdp/quality/changed-line-coverage.py` | skipped (the first sync PR measured 3.0%, 32 of 1078 lines, before this was added) |
 
 Still running on a sync branch (no exemption exists in the scripts): `cargo fmt`, clippy and `cargo test` in `ci.yml`,
-the dependency audit (`cargo deny`, OSV-Scanner), `lint-extra`, and the image build with its Postgres smoke test. Expect
+the dependency audit (`cargo deny`, OSV-Scanner), `lint-extra`, the coverage run (`cargo llvm-cov`, and `coverage-floors.py --check` in changed-lines when Rust changed), the self-tests of the PII scan, Semgrep and changed-line gates, and the image build with its Postgres smoke test. Expect
 to tune `deny.toml` or `osv-scanner.toml` when upstream bumps dependencies. The self-test of the secret scan builds its
 own temporary repo and ignores the CI branch name, so it still proves the scan goes red on a sync PR. See
-[quality.md](quality.md).
+[quality.md](quality.md). Audit L4 flags the branch-name exemption itself as an open finding.
 
 The exemption exists only for the merge. Anything we add on the sync branch (a fix to our own patch, a doc) is
 unscanned too, so keep such commits few and read them yourself. Do not put unrelated work on a `sync/*` branch.

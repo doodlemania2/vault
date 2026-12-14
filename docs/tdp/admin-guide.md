@@ -9,8 +9,7 @@ Anything marked TODO(K3s) is set in the deploy repo, not here.
 ## Reach the admin panel
 
 The panel is at `/admin` on the server address (staging: `https://pw-staging.thedoodleproject.com/admin`). It exists
-only when `ADMIN_TOKEN` is set. TODO(K3s): whether Cloudflare Access sits in front of `/admin` and who is allowed
-through (the 2026-12-13 audit assumed it does, but the repo cannot show it). Then enter the admin token.
+only when `ADMIN_TOKEN` is set. TODO(K3s): who is allowed to reach `/admin`. Then enter the admin token.
 
 Keep the token secret and store it in OpenBao, never in chat or in git. TODO(K3s): the rotation procedure.
 
@@ -43,8 +42,7 @@ OIDC client at deploy. What you should know:
   want `SSO_ONLY`. TODO(Derek): the policy for the shared server.
 - The master password still unlocks the vault, SSO or not. A new SSO user is asked to set one.
 - `SSO_SIGNUPS_ALLOWED` controls whether SSO may create new accounts. `SSO_SIGNUPS_MATCH_EMAIL` (default true) links an SSO
-  sign-in to an existing account with the same email. With open sign-up and no email verification that is a takeover
-  risk (audit M10), so decide it on purpose. TODO(Derek).
+  sign-in to an existing account with the same email. Decide it on purpose before open sign-up (audit M10). TODO(Derek).
 - The redirect address and scopes for the OIDC client: TODO(K3s). Debugging: `SSO_DEBUG_TOKENS` exists upstream but
   logs tokens; do not leave it on.
 - The upstream fix for an SSO account being claimed through registration is in our code since the 2026-12-13 sync
@@ -57,7 +55,8 @@ invitation (above) or, if SSO is on and `SSO_SIGNUPS_ALLOWED` is true, by single
 want invitation-only.
 
 Before you open sign-up (production launch), mail must work and `SIGNUPS_VERIFY=true` ([operator-readme.md](operator-readme.md#launch-gate-open-sign-up)).
-`SIGNUPS_DOMAINS_WHITELIST` can limit sign-up to given email domains even when sign-up is otherwise closed.
+`SIGNUPS_DOMAINS_WHITELIST` is an override: when non-empty it opens sign-up for those domains even with `SIGNUPS_ALLOWED=false`,
+and without `SIGNUPS_VERIFY` the address is unproven. Keep it empty until the launch gate is met.
 
 ## Email (SMTP)
 
@@ -80,7 +79,7 @@ TODO(K3s): backup schedule, retention, who restores, and the restore drill.
 ## Updates
 
 Updates are image deploys done by K3s: build, staging, check, production ([operator-readme.md](operator-readme.md#how-an-image-gets-to-staging)).
-Upstream releases are merged on a `sync/` branch ([sync-runbook.md](sync-runbook.md)); security releases within 24 hours.
+Upstream releases are merged on a `sync/` branch ([sync-runbook.md](sync-runbook.md)); the target for security releases is 24 hours.
 After an update, check that you can sign in, sync, open an attachment and, if SSO is on, sign in through it. The panel's
 **Diagnostics** page shows the server version and flags problems such as a wrong `DOMAIN` or missing HTTPS; read its warnings.
 
