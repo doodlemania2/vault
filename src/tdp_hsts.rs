@@ -34,9 +34,8 @@ fn parse_flag(value: Option<&str>) -> bool {
 /// Pure decision: the header value to send, or None. `forwarded_proto` is the raw
 /// `X-Forwarded-Proto` value; with a chain of proxies (`https, http`) the first entry is the client's.
 fn hsts_header(forwarded_proto: Option<&str>, force: bool) -> Option<&'static str> {
-    let https = forwarded_proto
-        .and_then(|v| v.split(',').next())
-        .is_some_and(|p| p.trim().eq_ignore_ascii_case("https"));
+    let https =
+        forwarded_proto.and_then(|v| v.split(',').next()).is_some_and(|p| p.trim().eq_ignore_ascii_case("https"));
     (force || https).then_some(HSTS_VALUE)
 }
 
@@ -79,19 +78,22 @@ mod tests {
 
     #[test]
     fn forced_fairing_sets_header_on_plain_request() {
-        let response = client(true).get("/").dispatch();
+        let client = client(true);
+        let response = client.get("/").dispatch();
         assert_eq!(response.headers().get_one("Strict-Transport-Security"), Some(HSTS_VALUE));
     }
 
     #[test]
     fn forwarded_https_sets_header_without_force() {
-        let response = client(false).get("/").header(Header::new("X-Forwarded-Proto", "https")).dispatch();
+        let client = client(false);
+        let response = client.get("/").header(Header::new("X-Forwarded-Proto", "https")).dispatch();
         assert_eq!(response.headers().get_one("Strict-Transport-Security"), Some(HSTS_VALUE));
     }
 
     #[test]
     fn plain_request_without_force_has_no_header() {
-        let response = client(false).get("/").dispatch();
+        let client = client(false);
+        let response = client.get("/").dispatch();
         assert_eq!(response.headers().get_one("Strict-Transport-Security"), None);
     }
 
