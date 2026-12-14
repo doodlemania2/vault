@@ -192,6 +192,11 @@ def main():
     a = ap.parse_args()
     if a.self_test:
         return self_test()
+    if not a.diff_file and subprocess.call([os.path.join(HERE, "is-sync-branch.sh")]) == 0:
+        # An upstream sync merges upstream's commits, which are not ours to measure (adr/0001), the same exemption
+        # scan-secrets.sh, run-semgrep.sh and scan-committed-pii.py already use.
+        print("sync branch: upstream's commits are not measured (adr/0001)")
+        return 0
     if not a.base and not a.diff_file:
         ap.error("--base (or --diff-file) is required")
     diff = open(a.diff_file, encoding="utf-8").read() if a.diff_file else subprocess.check_output(
