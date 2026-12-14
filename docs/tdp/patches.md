@@ -5,4 +5,18 @@ link) or `merged-upstream`. Method: [adr/0001](adr/0001-stack-and-fork-method.md
 
 | Patch | Files touched | Why | Tests | Status |
 | --- | --- | --- | --- | --- |
-| (none yet) | | | | |
+| OTLP request spans | `src/tdp_otel.rs` (new), `src/main.rs` (`mod tdp_otel;` and `.attach(tdp_otel::ignite())`), `Cargo.toml` (opentelemetry, opentelemetry_sdk, opentelemetry-otlp, plus the dev-dependency `opentelemetry_sdk` with `testing`), `Cargo.lock` | Request spans to SigNoz; inert without `OTEL_EXPORTER_OTLP_ENDPOINT` ([telemetry.md](telemetry.md)) | unit tests in `src/tdp_otel.rs` | ours-only |
+| HSTS fairing | `src/tdp_hsts.rs` (new), `src/main.rs` (`mod tdp_hsts;` and `.attach(tdp_hsts::HstsFairing::from_env())`) | Send `Strict-Transport-Security` from the app (audit H2); env `TDP_HSTS=true` forces it, otherwise only behind `X-Forwarded-Proto: https` ([hsts.md](hsts.md)) | unit tests in `src/tdp_hsts.rs` | ours-only |
+
+## Sync point
+
+| | |
+| --- | --- |
+| Upstream | `https://github.com/dani-garcia/vaultwarden.git`, branch `main` |
+| Synced to | `d181d2a2` ("Update web vault to v2026.11.2, dependencies and fixes (#8090)"), 2026-12-13 |
+| Previous sync point | `e8ad85f7` (release 1.37.5 plus 46 commits, 2026-12-02) |
+| Method | merge commit on `fix/1048-security`, no conflicts |
+
+Security fixes in this sync: `edcbb6a2` (anonymous registration could claim an SSO account that has no master
+password), `4f8e1a12` and `b8b6bdcb` (collection, group and custom-role permission fixes), plus `ed009ca3` (atomic
+member, group and collection updates). How to match advisories to this point: [security-advisories.md](security-advisories.md).

@@ -29,13 +29,30 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Per-job docker config (registry token never lands in the runner's shared config)
+        run: |
+          set -eu
+          cfg="$RUNNER_TEMP/docker-config"
+          mkdir -p "$cfg"
+          echo "DOCKER_CONFIG=$cfg" >> "$GITHUB_ENV"
       - name: Build (Postgres only)
         env:
           WEB_VAULT_IMAGE: ${{ github.event.inputs.web_vault_image || vars.WEB_VAULT_IMAGE }}
-          REG_USER: ${{ secrets.FLEET_REGISTRY_USERNAME }}
-          REG_TOKEN: ${{ secrets.FLEET_REGISTRY_TOKEN }}
+          # Pull requests never receive the registry WRITE token (audit M6): they get a read-only pull
+          # secret instead. TODO(K3s): create FLEET_REGISTRY_READ_USERNAME / FLEET_REGISTRY_READ_TOKEN
+          # (read:package only). Until they exist the PR build skips the login and falls back to upstream's web vault.
+          # Each expression is empty on the other event type, so a missing read secret can never fall back to the write one.
+          WRITE_USER: ${{ github.event_name != 'pull_request' && secrets.FLEET_REGISTRY_USERNAME || '' }}
+          WRITE_TOKEN: ${{ github.event_name != 'pull_request' && secrets.FLEET_REGISTRY_TOKEN || '' }}
+          READ_USER: ${{ github.event_name == 'pull_request' && secrets.FLEET_REGISTRY_READ_USERNAME || '' }}
+          READ_TOKEN: ${{ github.event_name == 'pull_request' && secrets.FLEET_REGISTRY_READ_TOKEN || '' }}
         run: |
           set -eu
+          REG_USER="${WRITE_USER:-$READ_USER}"
+          REG_TOKEN="${WRITE_TOKEN:-$READ_TOKEN}"
+          if [ -z "$REG_TOKEN" ]; then
+            WEB_VAULT_IMAGE=""   # nothing to log in with (PR without a read secret): build with upstream's web vault
+          fi
           if [ -n "${WEB_VAULT_IMAGE:-}" ]; then
             # Swap upstream's pinned web vault for ours without touching the Dockerfile (keeps upstream syncs clean).
             echo "$REG_TOKEN" | docker login git.cluster.thedoodleproject.net -u "$REG_USER" --password-stdin
@@ -66,7 +83,7 @@ jobs:
           echo "smoke ok"
       - name: SBOM (CycloneDX via syft; kept as sbom.cdx.json, not published)
         run: scripts/tdp/quality/sbom.sh "vault-ci:${{ github.sha }}" sbom.cdx.json
-      - name: Push (main only)
+      - name: Push (main and manual dispatch from main only, never pull_request)
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         env:
           REG_USER: ${{ secrets.FLEET_REGISTRY_USERNAME }}
@@ -83,6 +100,11 @@ jobs:
           docker push "$IMAGE:main"
           echo "pushed $IMAGE:$tag"
           docker inspect --format '{{index .RepoDigests 0}}' "$IMAGE:$tag" || true
+      - name: Remove registry credentials
+        if: always()
+        run: |
+          docker logout git.cluster.thedoodleproject.net || true
+          if [ -n "${DOCKER_CONFIG:-}" ]; then rm -rf "$DOCKER_CONFIG"; fi
 
   notify-failure:
     # A failed image build on main reaches Derek's phone through the ntfy topic `vault`.
