@@ -19,4 +19,4 @@ link) or `merged-upstream`. Method: [adr/0001](adr/0001-stack-and-fork-method.md
 
 Security fixes in this sync: `edcbb6a2` (anonymous registration could claim an SSO account that has no master
 password), `4f8e1a12` and `b8b6bdcb` (collection, group and custom-role permission fixes), plus `ed009ca3` (atomic
-member, group and collection updates). How to match advisories to this point: [security-advisories.md](security-advisories.md).
+member, group and collection updates). How to match advisories to this point: [security-advisories.md](security-advisories.md). How to record the next one: [sync-runbook.md](sync-runbook.md).
