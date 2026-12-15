@@ -38,3 +38,11 @@ test('production rules go to ntfy-vault-prod, staging to ntfy-vault', () => {
     assert.deepEqual(toPayload(r, 'production').condition.thresholds.spec[0].channels, ['ntfy-vault-prod']);
   }
 });
+
+test('latency rule compares plain nanoseconds: no target unit (a unit with no y-axis unit mis-scales, TDP-1048)', async () => {
+  const { readFileSync } = await import('node:fs');
+  const rule = JSON.parse(readFileSync(new URL('./rules/vault-latency-p95.json', import.meta.url), 'utf8'));
+  const spec = toPayload(rule, 'staging').condition.thresholds.spec[0];
+  assert.equal(spec.targetUnit, '');
+  assert.equal(spec.target, 1000000000);
+});

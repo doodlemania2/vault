@@ -5,6 +5,6 @@
   "channels": ["ntfy-vault"],
   "evalWindow": "10m0s",
   "frequency": "1m0s",
-  "condition": { "aggregation": "p95(durationNano)", "filter": "", "op": ">", "target": 1000000000, "targetUnit": "ns", "matchType": "all_the_times" },
+  "condition": { "aggregation": "p95(durationNano)", "filter": "", "op": ">", "target": 1000000000, "targetUnit": "", "matchType": "all_the_times" },
   "annotations": { "summary": "p95 request duration stayed above 1 s for 10 minutes.", "runbook": "docs/tdp/operations.md" }
 }
