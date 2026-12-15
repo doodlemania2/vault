@@ -1,5 +1,5 @@
 name: ci
-# Our CI for the fork (E0, #4). Upstream's .github/workflows stay untouched and are not run here.
+# Our CI for the fork (E0, #4). Upstream's .github/workflows are not run here (one clause was added to release-dryrun.yml for TDP-1066).
 # Portable: set the repo variable RUNNER_LIGHT=ubuntu-latest on the GitHub mirror.
 on:
   push:
