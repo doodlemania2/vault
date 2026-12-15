@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { loadRules, toPayload, validate, main } from './apply.mjs';
+import { loadRules, toPayload, validate, main, channelFor } from './apply.mjs';
 
 test('every rule file validates and scopes to service vault', () => {
   const rules = loadRules();
@@ -29,4 +29,20 @@ test('dry run sends nothing and --apply without keys fails', async () => {
   const out = [];
   assert.equal(await main([], {}, (m) => out.push(m)), 0);
   assert.equal(await main(['--apply'], {}, (m) => out.push(m)), 1);
+});
+
+test('production rules go to ntfy-vault-prod, staging to ntfy-vault', () => {
+  assert.equal(channelFor('production'), 'ntfy-vault-prod');
+  assert.equal(channelFor('staging'), 'ntfy-vault');
+  for (const r of loadRules()) {
+    assert.deepEqual(toPayload(r, 'production').condition.thresholds.spec[0].channels, ['ntfy-vault-prod']);
+  }
+});
+
+test('latency rule compares plain nanoseconds: no target unit (a unit with no y-axis unit mis-scales, TDP-1048)', async () => {
+  const { readFileSync } = await import('node:fs');
+  const rule = JSON.parse(readFileSync(new URL('./rules/vault-latency-p95.json', import.meta.url), 'utf8'));
+  const spec = toPayload(rule, 'staging').condition.thresholds.spec[0];
+  assert.equal(spec.targetUnit, '');
+  assert.equal(spec.target, 1000000000);
 });

@@ -15,7 +15,7 @@ the open `epic` issues on Forgejo; the overview is issue #89.
 | What it is not | Not a home for the fleet's own secrets. OpenBao stays as it is, and no existing Vaultwarden instance moves onto the fork |
 | Price | **Completely free**, a loss leader. No plans, no billing, no lapse behaviour (#34, #73) |
 | Server | Soft fork of dani-garcia/vaultwarden on **Postgres (CNPG)**, merged from upstream by merge commit, never rebased. [adr/0001](adr/0001-stack-and-fork-method.md) |
-| Hosting | **One shared server** at `pw.thedoodleproject.com`, families as Organizations. [adr/0002](adr/0002-one-shared-server.md) |
+| Hosting | **One shared server** at `app.tdpvault.app` (staging: `pw-staging.thedoodleproject.com`), families as Organizations. [adr/0002](adr/0002-one-shared-server.md) |
 | Clients | **Fork of `bitwarden/clients`** (GPL-3.0 parts only; `/bitwarden_license/` excluded) for the web vault and the browser extension, in a separate repo, fully rebranded, GPL-3.0. [legal/0001-client-reuse.md](legal/0001-client-reuse.md) |
 | iOS | No native app at launch (App Store versus GPL). The web app (PWA) instead; later a from-scratch iOS AutoFill provider |
 | Sign-in | With the family safety account through **Claviger (OpenID Connect)**, using Vaultwarden's SSO. K3s creates the OIDC client at deploy. The master password (or passkey/PIN) still unlocks the vault |

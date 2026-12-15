@@ -24,7 +24,7 @@ checked against OSTIF's current intake page; confirm when applying.
 
 > We are The Doodle Project (an LLC). We operate a free, open-source password manager service: a fork of Vaultwarden
 > (Rust server, Postgres) with rebranded GPL-3.0 forks of Bitwarden's web vault and browser extensions. It is hosted on
-> our own infrastructure at pw.thedoodleproject.com, with sign-in through our OpenID Connect provider. Source:
+> our own infrastructure at app.tdpvault.app (staging today; production not yet live), with sign-in through our OpenID Connect provider. Source:
 > <public GitHub URL>. We ask for a quote for a security assessment covering: (1) the server's API, authentication and
 > SSO integration, organisation/family sharing and access control; (2) the browser extension (autofill, messaging,
 > storage of key material) and web vault; (3) our deployment: TLS, headers, backups and secret handling. Our changes

@@ -31,6 +31,10 @@ export function validate(rule, file) {
   if (!rule.condition?.aggregation) fail('aggregation required');
 }
 
+export function channelFor(environment) {
+  return environment === 'production' ? 'ntfy-vault-prod' : 'ntfy-vault';
+}
+
 export function scopeFilter(environment) {
   return `service.name = 'vault' AND deployment.environment = '${environment}'`;
 }
@@ -51,7 +55,7 @@ export function toPayload(rule, environment) {
         panelType: 'graph',
         queries: [{ type: 'builder_query', spec: { name: 'A', signal: 'traces', disabled: false, stepInterval: 60, aggregations: [{ expression: c.aggregation }], filter: { expression } } }],
       },
-      thresholds: { kind: 'basic', spec: [{ name: rule.severity, target: c.target, targetUnit: c.targetUnit, recoveryTarget: null, matchType: MATCH[c.matchType], op: OPS[c.op], channels: rule.channels }] },
+      thresholds: { kind: 'basic', spec: [{ name: rule.severity, target: c.target, targetUnit: c.targetUnit, recoveryTarget: null, matchType: MATCH[c.matchType], op: OPS[c.op], channels: [channelFor(environment)] }] },
     },
     evaluation: { kind: 'rolling', spec: { evalWindow: rule.evalWindow, frequency: rule.frequency } },
     notificationSettings: { groupBy: [], renotify: { enabled: false } },
@@ -76,7 +80,8 @@ export async function main(argv, env, log = console.log) {
   if (!argv.includes('--apply')) { for (const p of payloads) log(JSON.stringify(p, null, 2)); return 0; }
   if (!env.SIGNOZ_URL || !env.SIGNOZ_API_KEY) { log('SIGNOZ_URL and SIGNOZ_API_KEY are required with --apply.'); return 1; }
   const channels = new Set(((await call(env, 'GET', '/api/v1/channels'))?.data ?? []).map((c) => c.name));
-  if (!channels.has('ntfy-vault')) throw new Error(`SigNoz channel "ntfy-vault" does not exist; ask K3s. Visible: ${[...channels].join(', ') || '(none)'}`);
+  const wanted = channelFor(environment);
+  if (!channels.has(wanted)) throw new Error(`SigNoz channel "${wanted}" does not exist; ask K3s. Visible: ${[...channels].join(', ') || '(none)'}`);
   const existing = (await call(env, 'GET', '/api/v1/rules'))?.data?.rules ?? [];
   for (const p of payloads) {
     const m = existing.find((r) => (r.alert ?? r.name) === p.alert);

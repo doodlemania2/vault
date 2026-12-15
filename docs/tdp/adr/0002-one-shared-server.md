@@ -37,3 +37,9 @@ client (our extensions, the web app, later the iOS provider) uses that one addre
 
 Hosting of the family safety plan (its own ADR in `doodlemania2/familysafe`). The vault no longer follows it: K3s hosts
 the vault on its own infrastructure, so the `adr/0003` placeholder in the brief is dropped.
+
+## Update 2026-12-13
+
+Production now uses `https://app.tdpvault.app`; the hostname above is the one in force when this was decided. Staging is
+`https://pw-staging.thedoodleproject.com`. The cookie-scope consequence above was written for the `thedoodleproject.com`
+host and no longer applies to production.
