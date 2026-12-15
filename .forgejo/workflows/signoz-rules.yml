@@ -16,6 +16,10 @@ permissions:
 
 jobs:
   rules:
+    if: >-
+      ${{ !(github.event_name == 'pull_request'
+            && (github.event.pull_request.head.repo.full_name != github.repository
+                || github.event.pull_request.flow != 0)) }}
     runs-on: ${{ vars.RUNNER_LIGHT || 'tdp-k3s-vault' }}
     timeout-minutes: 5
     steps:

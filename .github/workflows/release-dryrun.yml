@@ -27,7 +27,10 @@ jobs:
     if: >-
       ${{ github.repository == 'dani-garcia/vaultwarden' &&
         contains(github.event.pull_request.labels.*.name, 'release-dryrun') &&
-        (github.event.action != 'labeled' || github.event.label.name == 'release-dryrun') }}
+        (github.event.action != 'labeled' || github.event.label.name == 'release-dryrun') &&
+        !(github.event_name == 'pull_request' &&
+          (github.event.pull_request.head.repo.full_name != github.repository ||
+            github.event.pull_request.flow != 0)) }}
     permissions:
       contents: read
     runs-on: ${{ contains(matrix.arch, 'arm') && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}

@@ -27,6 +27,10 @@ concurrency:
 jobs:
   signals:
     # Private repo: our runners only. Public repo: ubuntu-latest is fine (fleet rule, 2026-11-30).
+    if: >-
+      ${{ !(github.event_name == 'pull_request'
+            && (github.event.pull_request.head.repo.full_name != github.repository
+                || github.event.pull_request.flow != 0)) }}
     runs-on: ${{ vars.RUNNER_LINUX || 'tdp-linux' }}
     timeout-minutes: 5
     env:

@@ -24,8 +24,12 @@ env:
   CARGO_TERM_COLOR: never
 
 jobs:
-  secrets:
-    if: github.event.pull_request.user.login != 'dependabot[bot]'
+
+  secrets: &secrets
+    if: >-
+      ${{ github.event.pull_request.user.login != 'dependabot[bot]' && !(github.event_name == 'pull_request'
+            && (github.event.pull_request.head.repo.full_name != github.repository
+                || github.event.pull_request.flow != 0)) }}
     runs-on: ${{ vars.RUNNER_LIGHT || 'tdp-k3s-vault' }}
     timeout-minutes: 10
     steps:
@@ -40,8 +44,21 @@ jobs:
       - name: Scan the commits this change adds
         run: scripts/tdp/quality/scan-secrets.sh
 
-  pii:
-    if: github.event.pull_request.user.login != 'dependabot[bot]'
+  secrets-sandbox:
+    <<: *secrets
+    name: secrets (sandbox)
+    if: >-
+      ${{ github.event.pull_request.user.login != 'dependabot[bot]'
+          && github.event_name == 'pull_request'
+          && (github.event.pull_request.head.repo.full_name != github.repository
+              || github.event.pull_request.flow != 0) }}
+    runs-on: tdp-sandbox
+
+  pii: &pii
+    if: >-
+      ${{ github.event.pull_request.user.login != 'dependabot[bot]' && !(github.event_name == 'pull_request'
+            && (github.event.pull_request.head.repo.full_name != github.repository
+                || github.event.pull_request.flow != 0)) }}
     runs-on: ${{ vars.RUNNER_LIGHT || 'tdp-k3s-vault' }}
     timeout-minutes: 10
     steps:
@@ -56,8 +73,21 @@ jobs:
       - name: Scan the lines this change adds
         run: python3 -I scripts/tdp/quality/scan-committed-pii.py
 
-  semgrep:
-    if: github.event.pull_request.user.login != 'dependabot[bot]'
+  pii-sandbox:
+    <<: *pii
+    name: pii (sandbox)
+    if: >-
+      ${{ github.event.pull_request.user.login != 'dependabot[bot]'
+          && github.event_name == 'pull_request'
+          && (github.event.pull_request.head.repo.full_name != github.repository
+              || github.event.pull_request.flow != 0) }}
+    runs-on: tdp-sandbox
+
+  semgrep: &semgrep
+    if: >-
+      ${{ github.event.pull_request.user.login != 'dependabot[bot]' && !(github.event_name == 'pull_request'
+            && (github.event.pull_request.head.repo.full_name != github.repository
+                || github.event.pull_request.flow != 0)) }}
     runs-on: ${{ vars.RUNNER_LIGHT || 'tdp-k3s-vault' }}
     timeout-minutes: 20
     steps:
@@ -78,8 +108,21 @@ jobs:
       - name: Semgrep on the changed files (p/rust, p/secrets, .semgrep/; ERROR blocks)
         run: scripts/tdp/quality/run-semgrep.sh
 
-  deps:
-    if: github.event.pull_request.user.login != 'dependabot[bot]'
+  semgrep-sandbox:
+    <<: *semgrep
+    name: semgrep (sandbox)
+    if: >-
+      ${{ github.event.pull_request.user.login != 'dependabot[bot]'
+          && github.event_name == 'pull_request'
+          && (github.event.pull_request.head.repo.full_name != github.repository
+              || github.event.pull_request.flow != 0) }}
+    runs-on: tdp-sandbox
+
+  deps: &deps
+    if: >-
+      ${{ github.event.pull_request.user.login != 'dependabot[bot]' && !(github.event_name == 'pull_request'
+            && (github.event.pull_request.head.repo.full_name != github.repository
+                || github.event.pull_request.flow != 0)) }}
     runs-on: ${{ vars.RUNNER_LIGHT || 'tdp-k3s-vault' }}
     timeout-minutes: 60
     steps:
@@ -97,8 +140,21 @@ jobs:
       - name: OSV-Scanner on Cargo.lock (exit 128 nothing scanned and 127 error both fail)
         run: osv-scanner scan source --lockfile Cargo.lock --config docs/tdp/osv-scanner.toml
 
-  changed-lines:
-    if: github.event.pull_request.user.login != 'dependabot[bot]'
+  deps-sandbox:
+    <<: *deps
+    name: deps (sandbox)
+    if: >-
+      ${{ github.event.pull_request.user.login != 'dependabot[bot]'
+          && github.event_name == 'pull_request'
+          && (github.event.pull_request.head.repo.full_name != github.repository
+              || github.event.pull_request.flow != 0) }}
+    runs-on: tdp-sandbox
+
+  changed-lines: &changed-lines
+    if: >-
+      ${{ github.event.pull_request.user.login != 'dependabot[bot]' && !(github.event_name == 'pull_request'
+            && (github.event.pull_request.head.repo.full_name != github.repository
+                || github.event.pull_request.flow != 0)) }}
     runs-on: ${{ vars.RUNNER_LIGHT || 'tdp-k3s-vault' }}
     timeout-minutes: 90
     steps:
@@ -148,8 +204,21 @@ jobs:
         if: steps.need.outputs.measure == 'true'
         run: python3 -I scripts/tdp/quality/coverage-floors.py --check lcov.info
 
-  lint-extra:
-    if: github.event.pull_request.user.login != 'dependabot[bot]'
+  changed-lines-sandbox:
+    <<: *changed-lines
+    name: changed-lines (sandbox)
+    if: >-
+      ${{ github.event.pull_request.user.login != 'dependabot[bot]'
+          && github.event_name == 'pull_request'
+          && (github.event.pull_request.head.repo.full_name != github.repository
+              || github.event.pull_request.flow != 0) }}
+    runs-on: tdp-sandbox
+
+  lint-extra: &lint-extra
+    if: >-
+      ${{ github.event.pull_request.user.login != 'dependabot[bot]' && !(github.event_name == 'pull_request'
+            && (github.event.pull_request.head.repo.full_name != github.repository
+                || github.event.pull_request.flow != 0)) }}
     runs-on: ${{ vars.RUNNER_LIGHT || 'tdp-k3s-vault' }}
     timeout-minutes: 10
     steps:
@@ -171,9 +240,22 @@ jobs:
       - name: hadolint over docker/Dockerfile.debian (upstream's .hadolint.yaml)
         run: hadolint --config .hadolint.yaml docker/Dockerfile.debian
 
-  quality-ok:
-    if: always()
+  lint-extra-sandbox:
+    <<: *lint-extra
+    name: lint-extra (sandbox)
+    if: >-
+      ${{ github.event.pull_request.user.login != 'dependabot[bot]'
+          && github.event_name == 'pull_request'
+          && (github.event.pull_request.head.repo.full_name != github.repository
+              || github.event.pull_request.flow != 0) }}
+    runs-on: tdp-sandbox
+
+  quality-ok: &quality-ok
     needs: [secrets, pii, semgrep, deps, changed-lines, lint-extra]
+    if: >-
+      ${{ always() && !(github.event_name == 'pull_request'
+            && (github.event.pull_request.head.repo.full_name != github.repository
+                || github.event.pull_request.flow != 0)) }}
     runs-on: ${{ vars.RUNNER_LIGHT || 'tdp-k3s-vault' }}
     timeout-minutes: 5
     steps:
@@ -181,6 +263,32 @@ jobs:
         env:
           DEP: ${{ github.event.pull_request.user.login }}
           RESULTS: "secrets=${{ needs.secrets.result }} pii=${{ needs.pii.result }} semgrep=${{ needs.semgrep.result }} deps=${{ needs.deps.result }} changed-lines=${{ needs.changed-lines.result }} lint-extra=${{ needs.lint-extra.result }}"
+        run: |
+          echo "$RESULTS"
+          bad=0
+          for kv in $RESULTS; do
+            r="${kv#*=}"
+            if [ "$r" = "success" ]; then continue; fi
+            if [ "$r" = "skipped" ] && [ "$DEP" = "dependabot[bot]" ]; then continue; fi
+            echo "not green: $kv"; bad=1
+          done
+          exit "$bad"
+
+  quality-ok-sandbox:
+    <<: *quality-ok
+    name: quality-ok (sandbox)
+    if: >-
+      ${{ always()
+          && github.event_name == 'pull_request'
+          && (github.event.pull_request.head.repo.full_name != github.repository
+              || github.event.pull_request.flow != 0) }}
+    runs-on: tdp-sandbox
+    needs: [secrets-sandbox, pii-sandbox, semgrep-sandbox, deps-sandbox, changed-lines-sandbox, lint-extra-sandbox]
+    steps:
+      - name: Every needed job succeeded (a skipped job counts as a failure, except a dependabot skip)
+        env:
+          DEP: ${{ github.event.pull_request.user.login }}
+          RESULTS: "secrets=${{ needs.secrets-sandbox.result }} pii=${{ needs.pii-sandbox.result }} semgrep=${{ needs.semgrep-sandbox.result }} deps=${{ needs.deps-sandbox.result }} changed-lines=${{ needs.changed-lines-sandbox.result }} lint-extra=${{ needs.lint-extra-sandbox.result }}"
         run: |
           echo "$RESULTS"
           bad=0

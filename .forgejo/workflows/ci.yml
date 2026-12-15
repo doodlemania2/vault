@@ -16,8 +16,12 @@ env:
   CARGO_TERM_COLOR: never
 
 jobs:
-  rust:
-    if: github.event.pull_request.user.login != 'dependabot[bot]'
+
+  rust: &rust
+    if: >-
+      ${{ github.event.pull_request.user.login != 'dependabot[bot]' && !(github.event_name == 'pull_request'
+            && (github.event.pull_request.head.repo.full_name != github.repository
+                || github.event.pull_request.flow != 0)) }}
     runs-on: ${{ vars.RUNNER_LIGHT || 'tdp-k3s-vault' }}
     timeout-minutes: 90
     steps:
@@ -50,8 +54,21 @@ jobs:
           # A green run that matched no tests verifies nothing (house rule).
           [ "${passed:-0}" -gt 0 ]
 
-  guards:
-    if: github.event.pull_request.user.login != 'dependabot[bot]'
+  rust-sandbox:
+    <<: *rust
+    name: rust (sandbox)
+    if: >-
+      ${{ github.event.pull_request.user.login != 'dependabot[bot]'
+          && github.event_name == 'pull_request'
+          && (github.event.pull_request.head.repo.full_name != github.repository
+              || github.event.pull_request.flow != 0) }}
+    runs-on: tdp-sandbox
+
+  guards: &guards
+    if: >-
+      ${{ github.event.pull_request.user.login != 'dependabot[bot]' && !(github.event_name == 'pull_request'
+            && (github.event.pull_request.head.repo.full_name != github.repository
+                || github.event.pull_request.flow != 0)) }}
     runs-on: ${{ vars.RUNNER_LIGHT || 'tdp-k3s-vault' }}
     timeout-minutes: 10
     steps:
@@ -63,14 +80,45 @@ jobs:
         if: github.event_name == 'pull_request'
         run: scripts/tdp/check-protected-paths.sh "origin/${{ github.base_ref }}"
 
-  ci-ok:
-    if: always()
+  guards-sandbox:
+    <<: *guards
+    name: guards (sandbox)
+    if: >-
+      ${{ github.event.pull_request.user.login != 'dependabot[bot]'
+          && github.event_name == 'pull_request'
+          && (github.event.pull_request.head.repo.full_name != github.repository
+              || github.event.pull_request.flow != 0) }}
+    runs-on: tdp-sandbox
+
+  ci-ok: &ci-ok
     needs: [rust, guards]
+    if: >-
+      ${{ always() && !(github.event_name == 'pull_request'
+            && (github.event.pull_request.head.repo.full_name != github.repository
+                || github.event.pull_request.flow != 0)) }}
     runs-on: ${{ vars.RUNNER_LIGHT || 'tdp-k3s-vault' }}
     steps:
       - name: All required jobs passed (dependabot PRs are skipped, not failed)
         run: |
           dep="${{ github.event.pull_request.user.login }}"
           for r in "${{ needs.rust.result }}" "${{ needs.guards.result }}"; do
+            [ "$r" = "success" ] || { [ "$r" = "skipped" ] && [ "$dep" = "dependabot[bot]" ]; } || exit 1
+          done
+
+  ci-ok-sandbox:
+    <<: *ci-ok
+    name: ci-ok (sandbox)
+    if: >-
+      ${{ always()
+          && github.event_name == 'pull_request'
+          && (github.event.pull_request.head.repo.full_name != github.repository
+              || github.event.pull_request.flow != 0) }}
+    runs-on: tdp-sandbox
+    needs: [rust-sandbox, guards-sandbox]
+    steps:
+      - name: All required jobs passed (dependabot PRs are skipped, not failed)
+        run: |
+          dep="${{ github.event.pull_request.user.login }}"
+          for r in "${{ needs.rust-sandbox.result }}" "${{ needs.guards-sandbox.result }}"; do
             [ "$r" = "success" ] || { [ "$r" = "skipped" ] && [ "$dep" = "dependabot[bot]" ]; } || exit 1
           done

@@ -22,7 +22,10 @@ env:
 
 jobs:
   image:
-    if: github.event.pull_request.user.login != 'dependabot[bot]'
+    if: >-
+      ${{ github.event.pull_request.user.login != 'dependabot[bot]' && !(github.event_name == 'pull_request'
+            && (github.event.pull_request.head.repo.full_name != github.repository
+                || github.event.pull_request.flow != 0)) }}
     runs-on: ${{ vars.RUNNER_LIGHT || 'tdp-build-vault' }}
     timeout-minutes: 120
     steps:
@@ -110,7 +113,10 @@ jobs:
     # A failed image build on main reaches Derek's phone through the ntfy topic `vault`.
     # Never the reason a run goes red: every path ends in a warning and exit 0.
     needs: [image]
-    if: failure() && github.ref == 'refs/heads/main'
+    if: >-
+      ${{ failure() && github.ref == 'refs/heads/main' && !(github.event_name == 'pull_request'
+            && (github.event.pull_request.head.repo.full_name != github.repository
+                || github.event.pull_request.flow != 0)) }}
     runs-on: ${{ vars.RUNNER_LIGHT || 'tdp-k3s-vault' }}
     continue-on-error: true
     steps:
