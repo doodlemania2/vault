@@ -45,7 +45,7 @@ Remotes: `origin` is Forgejo (`doodlemania2/vault`), `upstream` is `https://gith
 8. **Match advisories** to the new sync point ([security-advisories.md](security-advisories.md), below).
 9. **Push the upstream tag to `origin`** if the sync brought in a new release (`git push origin <tag>`), or builds report the old
    release number. Then **push the branch once**, open one PR with the list of upstream changes picked, the protected paths that moved,
-   the lock check, and the sync point. CI is the first compile; fix what it finds on the same branch.
+   the lock check, and the sync point. Compile and test on m4 before this push.
 10. **After green:** merge to `main` with a **merge commit**, then follow the deploy and promotion steps in
     [operator-readme.md](operator-readme.md) (staging first). Pitfall checklist: [fork-runbook.md](fork-runbook.md#pitfall-checklist).
 
@@ -57,7 +57,7 @@ are no longer in the file. Git sees no conflict, but cargo does not resolve it. 
 while upstream had bumped the lock to versions that were present (`http 1.6.0`, `getrandom 0.4.4`, `rand 0.10.5`).
 Fix commit `427b8fa7` repointed the three references.
 
-Because there is no cargo on m4, check without it. Every `dependencies = [ "name version", ... ]` entry in
+A quick check that needs no compile: every `dependencies = [ "name version", ... ]` entry in
 `Cargo.lock` must name a `[[package]]` that exists at that exact version. This script prints dangling references; an
 empty result is the pass:
 

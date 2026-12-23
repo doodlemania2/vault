@@ -15,6 +15,9 @@ Two metrics, every 60 s. The names are the fleet's contract, so do not rename th
 - `vault.signins` (counter, `result` = `ok` or `error`): finished sign-ins by password, passkey or single sign-on. Never who, from where
   or why. A prompt for the second step is not counted, nor are token refreshes, Send links and API keys. It needs two small edits in
   `src/api/identity.rs`, a protected path; Derek agreed on 2026-12-23.
+  `error` includes mistyped passwords, unknown names and bots, so watch for `ok` stopping, not for a high share of errors.
+  Not counted: requests refused before a sign-in starts (blank fields, a password when only single sign-on is allowed) and
+  failures at the sign-on provider. The server runs as one copy; a second would need its own `service.instance.id`.
 
 Logs are not sent.
 
