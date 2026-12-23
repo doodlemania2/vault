@@ -62,6 +62,7 @@ async fn login(data: Form<ConnectData>, client_header: ClientHeaders, conn: DbCo
     let data: ConnectData = data.into_inner();
 
     let mut user_id: Option<UserId> = None;
+    let is_sign_in = crate::tdp_otel::is_sign_in(&data.grant_type);
 
     let login_result = match data.grant_type.as_ref() {
         "refresh_token" => {
@@ -130,6 +131,10 @@ async fn login(data: Form<ConnectData>, client_header: ClientHeaders, conn: DbCo
         }
         t => err!("Invalid type", t.escape_debug().to_string()),
     };
+
+    if is_sign_in {
+        crate::tdp_otel::count_sign_in(&login_result);
+    }
 
     if let Some(user_id) = user_id {
         match &login_result {

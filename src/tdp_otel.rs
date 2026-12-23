@@ -1,4 +1,4 @@
-//! TDPVault telemetry: request spans and one gauge (sync time) over OTLP/HTTP protobuf.
+//! TDPVault telemetry: request spans, sync time and a sign-in count over OTLP/HTTP protobuf.
 //!
 //! Inert unless OTEL_EXPORTER_OTLP_ENDPOINT is set. Endpoint, headers, protocol,
 //! OTEL_SERVICE_NAME and OTEL_RESOURCE_ATTRIBUTES are read from the standard OTEL_* env vars
@@ -6,7 +6,10 @@
 //! real path, so no IDs or tokens) and the status. Nothing from bodies, headers or queries.
 use std::{
     collections::VecDeque,
-    sync::{Arc, Mutex, PoisonError},
+    sync::{
+        Arc, Mutex, PoisonError,
+        atomic::{AtomicU64, Ordering},
+    },
     time::{Duration, Instant, SystemTime},
 };
 
@@ -77,9 +80,48 @@ impl SyncTimes {
     }
 }
 
-/// The host of an endpoint URL for the log. Leaves out any user:password@ part.
+static SIGN_INS_OK: AtomicU64 = AtomicU64::new(0);
+static SIGN_INS_ERROR: AtomicU64 = AtomicU64::new(0);
+
+/// Answers that only ask for the second step. They are not failed sign-ins.
+const SECOND_STEP_PROMPTS: [&str; 2] = ["2FA token not provided", "2FA Remember token not provided or expired"];
+
+/// People signing in. Token refreshes, Send links and API keys are left out.
+pub fn is_sign_in(grant_type: &str) -> bool {
+    matches!(grant_type, "password" | "webauthn" | "authorization_code")
+}
+
+/// Counts a finished sign-in as ok or error. Never who, from where, or why.
+pub fn count_sign_in<T>(result: &Result<T, crate::error::Error>) {
+    if let Some(counter) = sign_in_counter(result.as_ref().err().map(crate::error::Error::message)) {
+        counter.fetch_add(1, Ordering::Relaxed);
+    }
+}
+
+fn sign_in_counter(error: Option<&str>) -> Option<&'static AtomicU64> {
+    match error {
+        None => Some(&SIGN_INS_OK),
+        Some(message) if SECOND_STEP_PROMPTS.contains(&message) => None,
+        Some(_) => Some(&SIGN_INS_ERROR),
+    }
+}
+
+/// Both results are reported from the start, so "no failures" differs from "not reported".
+fn report_sign_ins_to(meters: &SdkMeterProvider) {
+    meters
+        .meter("tdpvault")
+        .u64_observable_counter("vault.signins")
+        .with_description("Finished sign-ins")
+        .with_callback(|counter| {
+            counter.observe(SIGN_INS_OK.load(Ordering::Relaxed), &[KeyValue::new("result", "ok")]);
+            counter.observe(SIGN_INS_ERROR.load(Ordering::Relaxed), &[KeyValue::new("result", "error")]);
+        })
+        .build();
+}
+
+/// The host of an endpoint URL for the log. Leaves out any user:password@ part and any query.
 fn endpoint_host(endpoint: &str) -> &str {
-    endpoint.split('/').nth(2).and_then(|authority| authority.rsplit('@').next()).unwrap_or("?")
+    endpoint.split(['/', '?', '#']).nth(2).and_then(|authority| authority.rsplit('@').next()).unwrap_or("?")
 }
 
 struct Started(Instant, SystemTime);
@@ -116,6 +158,7 @@ fn init_with(endpoint: Option<String>, service: Option<String>) -> Option<Teleme
         let reader = PeriodicReader::builder(e).with_interval(Duration::from_mins(1)).build();
         let meters = SdkMeterProvider::builder().with_reader(reader).with_resource(resource).build();
         syncs.report_to(&meters);
+        report_sign_ins_to(&meters);
         Some(meters)
     } else {
         warn!("OTLP metrics disabled: invalid OTEL_EXPORTER_OTLP_* settings");
@@ -262,9 +305,51 @@ mod tests {
     }
 
     #[test]
+    fn only_people_signing_in_are_counted() {
+        for grant in ["password", "webauthn", "authorization_code"] {
+            assert!(is_sign_in(grant), "{grant}");
+        }
+        for grant in ["refresh_token", "client_credentials", "send_access", ""] {
+            assert!(!is_sign_in(grant), "{grant}");
+        }
+    }
+
+    #[test]
+    fn a_second_step_prompt_is_not_a_failed_sign_in() {
+        for prompt in SECOND_STEP_PROMPTS {
+            assert!(sign_in_counter(Some(prompt)).is_none(), "{prompt}");
+        }
+        // The prompts are matched by text: this fails if an upstream sync rewords or adds one.
+        let source = include_str!("api/identity.rs");
+        for prompt in SECOND_STEP_PROMPTS {
+            assert_eq!(source.matches(&format!("\"{prompt}\"")).count(), 1, "{prompt}");
+        }
+        // The third such answer, "Invalid two factor provider", counts as an error.
+        assert_eq!(source.matches("json_err_twofactor(&twofactor_ids").count(), SECOND_STEP_PROMPTS.len() + 1);
+    }
+
+    #[test]
+    fn sign_ins_are_reported_as_ok_and_error_only() {
+        let exporter = InMemoryMetricExporter::default();
+        let meters = SdkMeterProvider::builder().with_periodic_exporter(exporter.clone()).build();
+        report_sign_ins_to(&meters);
+        let (ok, error) = (SIGN_INS_OK.load(Ordering::Relaxed), SIGN_INS_ERROR.load(Ordering::Relaxed));
+        count_sign_in(&Ok(()));
+        count_sign_in::<()>(&Err(crate::error::Error::new("Try again", "Username: someone@example.com")));
+        count_sign_in::<()>(&Err(crate::error::Error::new_msg("2FA token not provided")));
+        assert_eq!(SIGN_INS_OK.load(Ordering::Relaxed), ok + 1);
+        assert_eq!(SIGN_INS_ERROR.load(Ordering::Relaxed), error + 1);
+        meters.force_flush().unwrap();
+        let sent = format!("{:?}", exporter.get_finished_metrics().unwrap());
+        assert!(sent.contains("vault.signins") && sent.contains("\"ok\"") && sent.contains("\"error\""), "{sent}");
+        assert!(!sent.contains("someone") && !sent.contains("Try again"));
+    }
+
+    #[test]
     fn the_logged_host_never_carries_credentials() {
         assert_eq!(endpoint_host("https://user:secret@otlp.example.com:4318/v1"), "otlp.example.com:4318");
         assert_eq!(endpoint_host("https://otlp.example.com"), "otlp.example.com");
+        assert_eq!(endpoint_host("https://otlp.example.com?key=secret"), "otlp.example.com");
         assert_eq!(endpoint_host("nonsense"), "?");
     }
 

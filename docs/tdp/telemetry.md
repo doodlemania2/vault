@@ -8,10 +8,15 @@ Configuration is the standard OTEL variables: `OTEL_EXPORTER_OTLP_ENDPOINT` (`ht
 (`Authorization=Bearer <key>`, from the `vault-otlp` Secret), `OTEL_SERVICE_NAME=vault`, `OTEL_RESOURCE_ATTRIBUTES=deployment.environment=staging|production`.
 Every span and metric carries `service.version` (`VW_VERSION`, set by `image.yml` as `<upstream release>-<commit>`).
 
-One metric, every 60 s: `vault.sync.p95_seconds` (gauge, seconds), the 95th percentile of the time to answer a sync over the last 5 minutes
-(answers with HTTP 200, per running copy, at most the last 4096).
-Nobody synced means nothing is reported. The name is the fleet's contract, so do not rename it.
-Not yet: `vault.signins`. It needs a line in `src/api/identity.rs`, a protected path, so it needs Derek's yes. Logs are not sent either.
+Two metrics, every 60 s. The names are the fleet's contract, so do not rename them:
+
+- `vault.sync.p95_seconds` (gauge, seconds): the 95th percentile of the time to answer a sync over the last 5 minutes
+  (answers with HTTP 200, per running copy, at most the last 4096). Nobody synced means nothing is reported.
+- `vault.signins` (counter, `result` = `ok` or `error`): finished sign-ins by password, passkey or single sign-on. Never who, from where
+  or why. A prompt for the second step is not counted, nor are token refreshes, Send links and API keys. It needs two small edits in
+  `src/api/identity.rs`, a protected path; Derek agreed on 2026-12-23.
+
+Logs are not sent.
 
 Alert rules live in `scripts/signoz/rules/` and go to SigNoz with `node scripts/signoz/apply.mjs --env staging --apply`
 (`SIGNOZ_URL`, `SIGNOZ_API_KEY` from the environment; dry run by default). All three use the `ntfy-vault` channel on staging and `ntfy-vault-prod` in production:
