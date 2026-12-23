@@ -16,4 +16,4 @@ This does not replace the edge fix. "Always Use HTTPS" and zone HSTS in Cloudfla
 `tdpvault.app`, plus preload for `tdpvault.app`, are still K3s work: HSTS only protects a browser after its first
 https visit, and the first plain-http request still reaches the origin.
 
-Tests: unit tests of the decision function in `src/tdp_hsts.rs` (no network). Not built here (no cargo); CI runs them.
+Tests: unit tests of the decision function in `src/tdp_hsts.rs` (no network). They run on m4 (see sync-runbook.md) and in CI.

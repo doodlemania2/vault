@@ -15,7 +15,7 @@ never run these jobs.
 | `changed-lines` | `changed-line-coverage.py`, `coverage-floors.py`, `docs/tdp/coverage-exclude.txt`, `docs/tdp/coverage-floors.json` | 85% of changed Rust lines under `src/` and `macros/` covered; total-coverage floor with a ratchet |
 | `lint-extra` | `quality.yml` | shellcheck over `scripts/tdp/*.sh` (warning and above), hadolint over `docker/Dockerfile.debian` with upstream's `.hadolint.yaml` |
 | SBOM | `image.yml`, `sbom.sh` | CycloneDX SBOM of the built image via syft; fails on zero components; kept as `sbom.cdx.json`, published nowhere |
-| `quality-ok` | `quality.yml` | needs every job above; fails unless each one is `success` (a dependabot skip is allowed). Branch protection should require this one check |
+| `quality-ok` | `quality.yml` | needs every job above; fails unless each one is `success` (a dependabot skip is allowed). Branch protection is off today. If it is turned on, require both `quality-ok` and `quality-ok (sandbox)` (and both `ci-ok` checks): a skipped job counts as passed, and each PR runs only one of the two |
 
 Third-party actions: only `actions/checkout`, pinned by SHA. Everything else runs from pinned downloads
 (`scripts/tdp/quality/install-tool.sh` holds each version and SHA-256) or pinned installs (`semgrep==1.188.0`,
