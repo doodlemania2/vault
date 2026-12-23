@@ -6,7 +6,11 @@ duration. It never carries the real path, query, headers or bodies, so no item I
 
 Configuration is the standard OTEL variables: `OTEL_EXPORTER_OTLP_ENDPOINT` (`https://otlp.thedoodleproject.net`), `OTEL_EXPORTER_OTLP_HEADERS`
 (`Authorization=Bearer <key>`, from the `vault-otlp` Secret), `OTEL_SERVICE_NAME=vault`, `OTEL_RESOURCE_ATTRIBUTES=deployment.environment=staging|production`.
-Not yet: metrics and logs (the relay takes them, the server does not send them; file a card when needed).
+Every span and metric carries `service.version` when the build knows its version (`VW_VERSION`).
+
+One metric, every 60 s: `vault.sync.p95_seconds` (gauge, seconds), the 95th percentile of the time to answer a sync over the last 5 minutes.
+Nobody synced means nothing is reported. The name is the fleet's contract, so do not rename it.
+Not yet: `vault.signins`. It needs a line in `src/api/identity.rs`, a protected path, so it needs Derek's yes. Logs are not sent either.
 
 Alert rules live in `scripts/signoz/rules/` and go to SigNoz with `node scripts/signoz/apply.mjs --env staging --apply`
 (`SIGNOZ_URL`, `SIGNOZ_API_KEY` from the environment; dry run by default). All three use the `ntfy-vault` channel:
