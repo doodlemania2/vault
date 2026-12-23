@@ -7,6 +7,7 @@ link) or `merged-upstream`. Method: [adr/0001](adr/0001-stack-and-fork-method.md
 | --- | --- | --- | --- | --- |
 | OTLP request spans, sync time metric | `src/tdp_otel.rs` (new), `src/main.rs` (`mod tdp_otel;` and `.attach(tdp_otel::ignite())`), `Cargo.toml` (opentelemetry, opentelemetry_sdk, opentelemetry-otlp, plus the dev-dependency `opentelemetry_sdk` with `testing`), `Cargo.lock` | Request spans and `vault.sync.p95_seconds` to SigNoz; inert without `OTEL_EXPORTER_OTLP_ENDPOINT` ([telemetry.md](telemetry.md)) | unit tests in `src/tdp_otel.rs` | ours-only |
 | HSTS fairing | `src/tdp_hsts.rs` (new), `src/main.rs` (`mod tdp_hsts;` and `.attach(tdp_hsts::HstsFairing::from_env())`) | Send `Strict-Transport-Security` from the app (audit H2); env `TDP_HSTS=true` forces it, otherwise only behind `X-Forwarded-Proto: https` ([hsts.md](hsts.md)) | unit tests in `src/tdp_hsts.rs` | ours-only |
+| CI trust clause | `.github/workflows/release-dryrun.yml` (one more condition in the job `if`) | Keeps the fleet's CI trust check (TDP-1066) clean; the job only ever runs in upstream's own repository | `tdp-1066-trust-check` | ours-only |
 
 ## Sync point
 

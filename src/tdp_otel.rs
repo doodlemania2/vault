@@ -99,12 +99,10 @@ pub fn init() -> Option<Telemetry> {
 
 fn init_with(endpoint: Option<String>, service: Option<String>) -> Option<Telemetry> {
     let endpoint = endpoint.filter(|v| !v.trim().is_empty())?;
-    let exporter = match SpanExporter::builder().with_http().with_protocol(Protocol::HttpBinary).build() {
-        Ok(e) => e,
-        Err(e) => {
-            warn!("OTLP exporter disabled: {e}");
-            return None;
-        }
+    // Error texts can quote the whole endpoint, credentials included, so they are not logged.
+    let Ok(exporter) = SpanExporter::builder().with_http().with_protocol(Protocol::HttpBinary).build() else {
+        warn!("OTLP exporter disabled: invalid OTEL_EXPORTER_OTLP_* settings");
+        return None;
     };
     let service = service.unwrap_or_else(|| "vault".to_owned());
     let mut resource = Resource::builder().with_service_name(service);
@@ -114,17 +112,14 @@ fn init_with(endpoint: Option<String>, service: Option<String>) -> Option<Teleme
     let resource = resource.build();
     let provider = SdkTracerProvider::builder().with_batch_exporter(exporter).with_resource(resource.clone()).build();
     let syncs = SyncTimes::default();
-    let meters = match MetricExporter::builder().with_http().with_protocol(Protocol::HttpBinary).build() {
-        Ok(e) => {
-            let reader = PeriodicReader::builder(e).with_interval(Duration::from_mins(1)).build();
-            let meters = SdkMeterProvider::builder().with_reader(reader).with_resource(resource).build();
-            syncs.report_to(&meters);
-            Some(meters)
-        }
-        Err(e) => {
-            warn!("OTLP metrics disabled: {e}");
-            None
-        }
+    let meters = if let Ok(e) = MetricExporter::builder().with_http().with_protocol(Protocol::HttpBinary).build() {
+        let reader = PeriodicReader::builder(e).with_interval(Duration::from_mins(1)).build();
+        let meters = SdkMeterProvider::builder().with_reader(reader).with_resource(resource).build();
+        syncs.report_to(&meters);
+        Some(meters)
+    } else {
+        warn!("OTLP metrics disabled: invalid OTEL_EXPORTER_OTLP_* settings");
+        None
     };
     let tracer = provider.tracer("tdpvault");
     info!("OTLP tracing enabled, endpoint host {}", endpoint_host(&endpoint));
