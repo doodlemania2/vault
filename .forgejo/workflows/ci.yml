@@ -48,6 +48,7 @@ jobs:
         run: cargo clippy --features postgresql --all-targets
       - name: Tests
         run: |
+          set -o pipefail   # a failing test must fail the step, not just tee
           cargo test --features postgresql 2>&1 | tee test.log
           passed=$(grep -E '^test result: ok\.' test.log | sed -E 's/.* ([0-9]+) passed.*/\1/' | awk '{s+=$1} END {print s+0}')
           echo "tests passed: ${passed:-0}"

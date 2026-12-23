@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
     inputs:
       web_vault_image:
-        description: "Our web vault image (git.cluster.thedoodleproject.net/fleet/vault-web:<sha>). Empty uses the repo variable WEB_VAULT_IMAGE, else upstream's web vault."
+        description: "Our web vault image (git.cluster.thedoodleproject.net/fleet/vault-web@sha256:<digest>). Empty uses the repo variable WEB_VAULT_IMAGE, else upstream's web vault."
         required: false
         default: ""
 
@@ -57,6 +57,11 @@ jobs:
             WEB_VAULT_IMAGE=""   # nothing to log in with (PR without a read secret): build with upstream's web vault
           fi
           if [ -n "${WEB_VAULT_IMAGE:-}" ]; then
+            # Only our own web vault, pinned by digest: this image's code runs in front of every user.
+            if ! printf '%s' "$WEB_VAULT_IMAGE" | grep -qxE 'git\.cluster\.thedoodleproject\.net/fleet/vault-web@sha256:[0-9a-f]{64}' \
+              || [ "$(printf '%s\n' "$WEB_VAULT_IMAGE" | wc -l)" -ne 1 ]; then
+              echo "::error::the web vault image must be git.cluster.thedoodleproject.net/fleet/vault-web@sha256:<64 hex>"; exit 1
+            fi
             # Swap upstream's pinned web vault for ours without touching the Dockerfile (keeps upstream syncs clean).
             echo "$REG_TOKEN" | docker login git.cluster.thedoodleproject.net -u "$REG_USER" --password-stdin
             up=$(grep -m1 -o 'docker.io/vaultwarden/web-vault@sha256:[0-9a-f]*' Dockerfile)
