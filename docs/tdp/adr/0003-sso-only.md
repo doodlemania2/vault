@@ -53,6 +53,9 @@ The master password still unlocks the vault.
   can, but only if Claviger has the same address and has verified it. Check for such accounts before the switch.
 - A live-update connection opened before a ban can keep getting change notices (ids and dates, no contents).
 - The server cannot reach a copy on an offline device. Change the shared passwords that person could see.
+- Registering with a password is refused too. Otherwise an invited person, or anyone who knows the invited address, could
+  use up the invitation that way, and the account would then be refused at Claviger sign-in.
+- `/api/config` tells our clients (`settings.tdpSsoOnly`), so the sign-in page only offers single sign-on.
 - Both settings can also be changed on the vault's admin page. Turning `SSO_ONLY` off there reopens every door above.
 - Staging keeps `SSO_ONLY` off: the store reviewers' account signs in with a password.
 

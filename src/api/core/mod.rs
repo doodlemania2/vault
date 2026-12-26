@@ -231,6 +231,8 @@ fn config() -> Json<Value> {
             // When enabled, this setting signals to clients that onboarding interstitials
             // (post-login welcome dialogs, extension install prompts, setup extension redirects, and premium upsell modals) should be suppressed
             "suppressOnboardingInterstitials": CONFIG.client_suppress_onboarding(),
+            // TDPVault only (ADR 0003): our clients then offer single sign-on as the only way to sign in
+            "tdpSsoOnly": CONFIG.sso_enabled() && CONFIG.sso_only(),
         },
         "environment": {
           "vault": domain,
