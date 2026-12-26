@@ -1774,17 +1774,19 @@ impl Config {
     }
 
     pub async fn delete_user_config(&self) -> Result<(), Error> {
-        let operator = storage::operator_for_path(&CONFIG_FILE_PARENT_DIR)?;
-        operator.delete(&CONFIG_FILENAME).await?;
-
-        // Empty user config
-        let usr = ConfigBuilder::default();
-
         // Config now is env + defaults
         let config = {
             let env = &self.inner.read().unwrap()._env;
             env.build()
         };
+        // TDPVault (ADR 0003): the environment alone may be invalid, so check it before the saved settings go
+        validate_config(&config, true)?;
+
+        let operator = storage::operator_for_path(&CONFIG_FILE_PARENT_DIR)?;
+        operator.delete(&CONFIG_FILENAME).await?;
+
+        // Empty user config
+        let usr = ConfigBuilder::default();
 
         // Save configs
         {

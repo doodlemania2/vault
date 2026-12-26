@@ -6,7 +6,7 @@
 // The keys it registers are fake: the server stores them but never uses them.
 import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -26,6 +26,11 @@ const url = `http://localhost:${port}`;
 let failed = 0;
 let child;
 let log = "";
+// The server's output can reach us just after its answer
+async function logged(text) {
+  for (let i = 0; i < 20 && !log.includes(text); i++) await new Promise((r) => setTimeout(r, 50));
+  return log.includes(text);
+}
 
 const check = (name, good, detail) => {
   if (!good) failed++;
@@ -56,7 +61,7 @@ async function start(ssoOnly, extra = {}) {
   log = "";
   child.stdout.on("data", (d) => (log = (log + d).slice(-20000)));
   for (let i = 0; i < 100; i++) {
-    if (child.exitCode !== null) throw new Error(`server exited with ${child.exitCode}\n${log.slice(-1500)}`);
+    if (child.exitCode !== null) throw new Error(`server exited with ${child.exitCode}`);
     if (await fetch(`${url}/alive`).then((r) => r.ok, () => false)) return;
     await new Promise((r) => setTimeout(r, 200));
   }
@@ -163,21 +168,39 @@ try {
   ])
     check(name, refused(r), show(r));
   const renewed = await refresh(before.json?.refresh_token);
-  check("renewing a password session refused", renewed.status === 400 && renewed.json?.error === "invalid_grant" && log.includes("SSO is now required"), show(renewed));
+  check("renewing a password session refused", renewed.status === 400 && renewed.json?.error === "invalid_grant" && (await logged("SSO is now required")), show(renewed));
   check("organization API key still works", opened(await orgKey(org.id, keyOfOrg)));
   const old = await call("/api/accounts/profile", undefined, before.json?.access_token);
   check("known limit: a token issued before the switch works until it ends", old.status === 200, String(old.status));
   await stop();
 
-  const unsafe = await start(true, { SSO_AUTH_ONLY_NOT_SESSION: "true" }).then(
-    () => "it started",
-    (e) => e.message,
-  );
-  const said = unsafe.includes("`SSO_AUTH_ONLY_NOT_SESSION` must be false");
-  check("server refuses to start when sessions would renew without the provider", said, said ? "" : unsafe.slice(-200));
+  console.log("SSO_AUTH_ONLY_NOT_SESSION=true: sessions would renew without the provider");
+  const both = { SSO_AUTH_ONLY_NOT_SESSION: "true", ADMIN_TOKEN: "check-admin-token" };
+  const reason = "`SSO_AUTH_ONLY_NOT_SESSION` must be false";
+  await start(false, both);
+  check("server starts with it while SSO_ONLY is off", true);
+  await stop();
+  const started = await start(true, both).then(() => true, () => false);
+  check("server refuses to start with both on", !started && (await logged(reason)));
+  await stop();
+
+  // A saved admin config that turns it off lets the server start; deleting or changing that config must not turn it on
+  const saved = join(dir, "config.json");
+  writeFileSync(saved, JSON.stringify({ sso_auth_only_not_session: false }));
+  await start(true, both);
+  const login = await fetch(`${url}/admin`, { method: "POST", body: new URLSearchParams({ token: both.ADMIN_TOKEN }), redirect: "manual" });
+  const cookie = (login.headers.get("set-cookie") ?? "").split(";")[0];
+  const admin = (path, body) =>
+    fetch(`${url}/admin${path}`, { method: "POST", headers: { cookie, "content-type": "application/json" }, body: JSON.stringify(body) });
+  const same = await admin("/config", { sso_auth_only_not_session: false });
+  check("admin page can save safe settings", same.status === 200, String(same.status));
+  const save = await admin("/config", { sso_auth_only_not_session: true });
+  check("admin page refuses to save both on", save.status === 400 && (await save.text()).includes(reason), String(save.status));
+  const del = await admin("/config/delete", {});
+  check("admin page refuses to delete the settings that keep it off", del.status === 400 && existsSync(saved), String(del.status));
 } catch (e) {
   failed++;
-  console.log(`FAIL ${e.message}`);
+  console.log(`FAIL ${e.message}\n${log.slice(-1500)}`);
 } finally {
   await stop();
   rmSync(dir, { recursive: true, force: true });

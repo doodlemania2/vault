@@ -19,8 +19,9 @@ in the vault's admin page stopped it.
 ## Decision
 
 The server runs with `SSO_ENABLED=true` and `SSO_ONLY=true`. `SSO_AUTH_ONLY_NOT_SESSION` must stay `false`, its default:
-when it is on, the vault renews SSO sessions itself for up to 90 days and never asks Claviger again. The server refuses
-to start, and the admin page refuses to save, with both on.
+when it is on, the vault renews SSO sessions itself, without end while the client is in use, and never asks Claviger
+again. The server refuses to start with both on, and the admin page refuses to save or delete settings if that would
+turn both on.
 
 | Way in | With `SSO_ONLY` | Where |
 | --- | --- | --- |
@@ -37,7 +38,7 @@ The master password still unlocks the vault.
 - It cannot read items. Through the import route it can add, revoke, restore and remove members and, where groups are on,
   create and rename groups and change who is in them. It cannot revoke, restore or remove an owner.
 - Adding an address nobody uses yet also invites it to the server, even with sign-up closed. That person still needs a
-  Claviger account with that address, and an owner must confirm them before they can read anything.
+  Claviger account with that address, and an owner or admin must confirm them before they can read anything.
 - A banned owner who copied it can still do that until another owner rotates it. A token already made from the old key
   works until it ends, at most 1 hour later. So rotating it is part of offboarding an owner
   ([admin guide](../admin-guide.md#when-someone-leaves)).

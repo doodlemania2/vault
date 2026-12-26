@@ -31,8 +31,8 @@ it against here).
 
 ## SSO_ONLY: no personal way in that skips Claviger
 
-Code under test: the two refusing arms in `login` (`src/api/identity.rs`), `refresh_tokens` (`src/auth.rs`) and
-`src/tdp_sso_only.rs` ([ADR 0003](adr/0003-sso-only.md)). The unit tests do not cover the arm in `login`, so run this
+Code under test: the two refusing arms in `login` (`src/api/identity.rs`), `refresh_tokens` (`src/auth.rs`), the
+`SSO_AUTH_ONLY_NOT_SESSION` check in `src/config.rs` and `src/tdp_sso_only.rs` ([ADR 0003](adr/0003-sso-only.md)). The unit tests do not cover the arm in `login`, so run this
 after every upstream sync and after any change to those files:
 
 ```sh
