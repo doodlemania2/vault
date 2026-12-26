@@ -1,0 +1,175 @@
+#!/usr/bin/env node
+// Proves on a real server that SSO_ONLY closes every way in that skips the provider (docs/tdp/adr/0003-sso-only.md).
+// Starts the given binary twice on a throwaway SQLite folder: SSO_ONLY off (every door must open), then on.
+// Usage: cargo build --features sqlite && node scripts/tdp/sso-only-check.mjs <path/to/vaultwarden>
+// The keys it registers are fake: the server stores them but never uses them.
+import { spawn } from "node:child_process";
+import { randomUUID } from "node:crypto";
+import { mkdtempSync, rmSync } from "node:fs";
+import { createServer } from "node:net";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+
+const bin = resolve(process.argv[2] ?? "target/debug/vaultwarden");
+const dir = mkdtempSync(join(tmpdir(), "sso-only-"));
+const email = "sso-only@test.invalid";
+const hash = "fake-hash";
+const enc = "2.AAAAAAAAAAAAAAAAAAAAAA==|AAAAAAAAAAAAAAAAAAAAAA==|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=";
+const port = await new Promise((ok) => {
+  const s = createServer().listen(0, "127.0.0.1", () => {
+    const { port } = s.address();
+    s.close(() => ok(port));
+  });
+});
+const url = `http://localhost:${port}`;
+let failed = 0;
+let child;
+
+const check = (name, good, detail) => {
+  if (!good) failed++;
+  console.log(`${good ? "ok  " : "FAIL"} ${name}${detail ? `: ${detail}` : ""}`);
+};
+
+async function start(ssoOnly) {
+  child = spawn(bin, {
+    cwd: dir,
+    stdio: ["ignore", "pipe", "inherit"],
+    env: {
+      PATH: process.env.PATH,
+      ROCKET_ADDRESS: "127.0.0.1",
+      ROCKET_PORT: String(port),
+      DOMAIN: url,
+      DATA_FOLDER: dir,
+      DATABASE_URL: `sqlite://${join(dir, "db.sqlite3")}`,
+      WEB_VAULT_ENABLED: "false",
+      LOGIN_RATELIMIT_MAX_BURST: "100",
+      SSO_ENABLED: "true",
+      SSO_ONLY: String(ssoOnly),
+      SSO_AUTHORITY: "http://127.0.0.1:9/none",
+      SSO_CLIENT_ID: "test",
+      SSO_CLIENT_SECRET: "test",
+    },
+  });
+  let log = "";
+  child.stdout.on("data", (d) => (log = (log + d).slice(-1500)));
+  for (let i = 0; i < 100; i++) {
+    if (child.exitCode !== null) throw new Error(`server exited with ${child.exitCode}\n${log}`);
+    if (await fetch(`${url}/alive`).then((r) => r.ok, () => false)) return;
+    await new Promise((r) => setTimeout(r, 200));
+  }
+  throw new Error("server did not start");
+}
+
+const stop = () =>
+  new Promise((ok) => {
+    if (!child || child.exitCode !== null) return ok();
+    child.once("exit", ok);
+    child.kill("SIGTERM");
+  });
+
+async function call(path, body, bearer) {
+  const form = body instanceof URLSearchParams;
+  const res = await fetch(url + path, {
+    method: body ? "POST" : "GET",
+    headers: {
+      accept: "application/json",
+      "device-type": "8",
+      "bitwarden-client-version": "2026.11.0",
+      ...(body && !form ? { "content-type": "application/json" } : {}),
+      ...(bearer ? { authorization: `Bearer ${bearer}` } : {}),
+    },
+    body: form ? body : body && JSON.stringify(body),
+  });
+  const text = await res.text();
+  let json;
+  try {
+    json = JSON.parse(text);
+  } catch {
+    json = undefined;
+  }
+  return { status: res.status, text, json };
+}
+
+const device = { device_identifier: randomUUID(), device_name: "check", device_type: "8" };
+const token = (fields) => call("/identity/connect/token", new URLSearchParams(fields));
+const password = () =>
+  token({ grant_type: "password", username: email, password: hash, scope: "api offline_access", client_id: "cli", ...device });
+const passkey = () => token({ grant_type: "webauthn", token: "x", device_response: "{}", scope: "api offline_access", client_id: "web", ...device });
+const refresh = (refresh_token) => token({ grant_type: "refresh_token", refresh_token, client_id: "cli" });
+const apiKey = (id, client_secret, scope = "api") =>
+  token({ grant_type: "client_credentials", client_id: `user.${id}`, client_secret, scope, ...device });
+const orgKey = (id, client_secret) =>
+  token({ grant_type: "client_credentials", client_id: `organization.${id}`, client_secret, scope: "api.organization" });
+const opened = (r) => r.status === 200 && !!r.json?.access_token;
+const refused = (r) => r.status === 400 && r.text.includes("SSO sign-in is required") && !r.json?.access_token;
+const must = (r, what) => {
+  if (r.status !== 200) throw new Error(`${what}: ${r.status} ${r.text.slice(0, 300)}`);
+  return r.json;
+};
+
+try {
+  await start(false);
+  const emailVerificationToken = must(
+    await call("/identity/accounts/register/send-verification-email", { email, name: "Test" }),
+    "verification token",
+  );
+  must(
+    await call("/identity/accounts/register/finish", {
+      email,
+      emailVerificationToken,
+      masterPasswordHash: hash,
+      masterPasswordHint: null,
+      userSymmetricKey: enc,
+      userAsymmetricKeys: { publicKey: "pub", encryptedPrivateKey: enc },
+      kdf: 0,
+      kdfIterations: 600000,
+    }),
+    "register",
+  );
+  const session = must(await password(), "password sign-in");
+  const { id } = must(await call("/api/accounts/profile", undefined, session.access_token), "profile");
+  const key = must(await call("/api/accounts/api-key", { masterPasswordHash: hash }, session.access_token), "API key").apiKey;
+  const org = must(
+    await call(
+      "/api/organizations",
+      { name: "Org", billingEmail: email, collectionName: enc, key: enc, keys: { publicKey: "pub", encryptedPrivateKey: enc }, planType: 0 },
+      session.access_token,
+    ),
+    "organization",
+  );
+  // The new owner membership is only in a session made after it
+  const owner = must(await password(), "password sign-in").access_token;
+  const keyOfOrg = must(await call(`/api/organizations/${org.id}/api-key`, { masterPasswordHash: hash }, owner), "organization key").apiKey;
+
+  console.log("SSO_ONLY=false: every door opens, so the refusals below mean something");
+  const before = await password();
+  check("password", opened(before));
+  check("renewing a password session", opened(await refresh(before.json?.refresh_token)));
+  check("personal API key", opened(await apiKey(id, key)));
+  check("organization API key", opened(await orgKey(org.id, keyOfOrg)));
+  await stop();
+
+  await start(true);
+  console.log("SSO_ONLY=true");
+  const show = (r) => `${r.status} ${r.json?.access_token ? "GOT A TOKEN" : (r.json?.message ?? r.json?.error ?? "")}`;
+  for (const [name, r] of [
+    ["password refused", await password()],
+    ["passkey refused", await passkey()],
+    ["personal API key refused", await apiKey(id, key)],
+    ["personal API key with another scope refused", await apiKey(id, key, "api offline_access")],
+  ])
+    check(name, refused(r), show(r));
+  const renewed = await refresh(before.json?.refresh_token);
+  check("renewing a password session refused", renewed.status === 400 && renewed.json?.error === "invalid_grant", show(renewed));
+  check("organization API key still works", opened(await orgKey(org.id, keyOfOrg)));
+  const old = await call("/api/accounts/profile", undefined, before.json?.access_token);
+  check("known limit: a token issued before the switch works until it ends", old.status === 200, String(old.status));
+} catch (e) {
+  failed++;
+  console.log(`FAIL ${e.message}`);
+} finally {
+  await stop();
+  rmSync(dir, { recursive: true, force: true });
+}
+console.log(failed ? `${failed} failed` : "all passed");
+process.exit(failed ? 1 : 0);

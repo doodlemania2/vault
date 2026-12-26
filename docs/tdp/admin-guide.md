@@ -33,13 +33,25 @@ Deleting removes their vault; it cannot be undone except from a backup.
 We cannot recover a lost master password. A user who forgets it starts a new account; their old items stay encrypted
 and unreadable.
 
+## When someone leaves
+
+1. Ban them in Claviger. With `SSO_ONLY` on, this closes every personal way in; a token already issued ends within
+   minutes. Where `SSO_ONLY` is off, also **Disable** them in the Users list.
+2. Remove them from each organization, or have an owner do it.
+3. If they were an **owner** of an organization, another owner rotates its API key: web vault, organization
+   **Settings**, **Organization info**, **Rotate API key**. A copied key can still add, remove and restore members
+   until then. An hour later, check the member and group lists for changes nobody made.
+4. Change the shared passwords they could see. Nothing reaches a copy on an offline phone or laptop.
+
 ## Single sign-on (SSO)
 
 TDPVault uses Vaultwarden's OpenID Connect sign-in with the family safety account provider (Claviger). K3s creates the
 OIDC client at deploy. What you should know:
 
-- `SSO_ENABLED=true` turns it on; `SSO_ONLY=true` hides password sign-in so everyone must use SSO. Decide whether you
-  want `SSO_ONLY`. TODO(Derek): the policy for the shared server.
+- `SSO_ENABLED=true` turns it on. `SSO_ONLY=true` refuses password, passkey and personal API key sign-in, so everyone
+  must come through Claviger. That is the policy for the shared server ([ADR 0003](adr/0003-sso-only.md)).
+- To shut someone out: ban them in Claviger. Where `SSO_ONLY` is off, also use **Disable** in the Users list;
+  **Deauthorize sessions** alone lets them sign in again with their password.
 - The master password still unlocks the vault, SSO or not. A new SSO user is asked to set one.
 - `SSO_SIGNUPS_ALLOWED` controls whether SSO may create new accounts. `SSO_SIGNUPS_MATCH_EMAIL` (default true) links an SSO
   sign-in to an existing account with the same email. Decide it on purpose before open sign-up (audit M10). TODO(Derek).

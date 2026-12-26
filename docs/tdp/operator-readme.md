@@ -45,7 +45,7 @@ ones this product depends on. "Deployed value" is what K3s sets and is not in th
 | `SIGNUPS_VERIFY` | registration requires a verified email | `false` | TODO(K3s) |
 | `SMTP_HOST`, `SMTP_FROM`, `SMTP_FROM_NAME`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_SECURITY` | outgoing mail | unset: no mail | TODO(K3s): staging mail catcher or relay; production provider |
 | `INVITATIONS_ALLOWED` | org admins can invite even when sign-up is closed | `true` | TODO(K3s) |
-| `SSO_ENABLED`, `SSO_ONLY` | sign-in through OpenID Connect (Claviger); `SSO_ONLY` removes password login | `false`, `false` | TODO(K3s) |
+| `SSO_ENABLED`, `SSO_ONLY` | sign-in through OpenID Connect (Claviger); `SSO_ONLY` refuses password, passkey and personal API key sign-in ([ADR 0003](adr/0003-sso-only.md)) | `false`, `false` | TODO(K3s) |
 | `SSO_AUTHORITY`, `SSO_CLIENT_ID`, `SSO_CLIENT_SECRET` | the OIDC provider and the client K3s creates at deploy (the secret is a secret) | unset | TODO(K3s) |
 | `SSO_SIGNUPS_ALLOWED`, `SSO_SIGNUPS_MATCH_EMAIL`, `SSO_ALLOW_UNKNOWN_EMAIL_VERIFICATION` | whether SSO creates accounts and links them to an existing account by email | `true`, `true`, `false` | TODO(Derek): decide `SSO_SIGNUPS_MATCH_EMAIL` (audit M10) |
 | `TDP_HSTS` | force `Strict-Transport-Security` even when no `X-Forwarded-Proto: https` arrives | unset | `true` wanted in every deployment; TODO(K3s): add it ([hsts.md](hsts.md)) |
