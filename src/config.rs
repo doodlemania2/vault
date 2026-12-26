@@ -1232,6 +1232,10 @@ fn validate_config(cfg: &ConfigItems, on_update: bool) -> Result<(), Error> {
         if cfg.sso_client_id.is_empty() || cfg.sso_client_secret.is_empty() || cfg.sso_authority.is_empty() {
             err!("`SSO_CLIENT_ID`, `SSO_CLIENT_SECRET` and `SSO_AUTHORITY` must be set for SSO support")
         }
+        // TDPVault (ADR 0003): such sessions renew without the provider, so a ban there would not end them
+        if cfg.sso_only && cfg.sso_auth_only_not_session {
+            err!("`SSO_AUTH_ONLY_NOT_SESSION` must be false when `SSO_ONLY` is true")
+        }
 
         validate_internal_sso_issuer_url(&cfg.sso_authority)?;
         validate_internal_sso_redirect_url(&cfg.sso_callback_path)?;

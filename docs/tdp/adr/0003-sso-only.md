@@ -19,7 +19,8 @@ in the vault's admin page stopped it.
 ## Decision
 
 The server runs with `SSO_ENABLED=true` and `SSO_ONLY=true`. `SSO_AUTH_ONLY_NOT_SESSION` must stay `false`, its default:
-when it is on, the vault renews SSO sessions itself for up to 90 days and never asks Claviger again.
+when it is on, the vault renews SSO sessions itself for up to 90 days and never asks Claviger again. The server refuses
+to start, and the admin page refuses to save, with both on.
 
 | Way in | With `SSO_ONLY` | Where |
 | --- | --- | --- |

@@ -32,7 +32,7 @@ const check = (name, good, detail) => {
   console.log(`${good ? "ok  " : "FAIL"} ${name}${detail ? `: ${detail}` : ""}`);
 };
 
-async function start(ssoOnly) {
+async function start(ssoOnly, extra = {}) {
   child = spawn(bin, {
     cwd: dir,
     stdio: ["ignore", "pipe", "inherit"],
@@ -50,6 +50,7 @@ async function start(ssoOnly) {
       SSO_AUTHORITY: "http://127.0.0.1:9/none",
       SSO_CLIENT_ID: "test",
       SSO_CLIENT_SECRET: "test",
+      ...extra,
     },
   });
   log = "";
@@ -166,6 +167,14 @@ try {
   check("organization API key still works", opened(await orgKey(org.id, keyOfOrg)));
   const old = await call("/api/accounts/profile", undefined, before.json?.access_token);
   check("known limit: a token issued before the switch works until it ends", old.status === 200, String(old.status));
+  await stop();
+
+  const unsafe = await start(true, { SSO_AUTH_ONLY_NOT_SESSION: "true" }).then(
+    () => "it started",
+    (e) => e.message,
+  );
+  const said = unsafe.includes("`SSO_AUTH_ONLY_NOT_SESSION` must be false");
+  check("server refuses to start when sessions would renew without the provider", said, said ? "" : unsafe.slice(-200));
 } catch (e) {
   failed++;
   console.log(`FAIL ${e.message}`);
