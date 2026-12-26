@@ -18,7 +18,8 @@ in the vault's admin page stopped it.
 
 ## Decision
 
-The server runs with `SSO_ENABLED=true` and `SSO_ONLY=true`.
+The server runs with `SSO_ENABLED=true` and `SSO_ONLY=true`. `SSO_AUTH_ONLY_NOT_SESSION` must stay `false`, its default:
+when it is on, the vault renews SSO sessions itself for up to 90 days and never asks Claviger again.
 
 | Way in | With `SSO_ONLY` | Where |
 | --- | --- | --- |
@@ -32,8 +33,10 @@ The master password still unlocks the vault.
 ## The organization API key
 
 - Only an owner of that organization can read or rotate it, after giving their master password or a one-time code.
-- It cannot read items. Through the import route it can add and remove members, restore revoked ones and, where groups
-  are on, change who is in a group. It cannot touch owners.
+- It cannot read items. Through the import route it can add, revoke, restore and remove members and, where groups are on,
+  create and rename groups and change who is in them. It cannot revoke, restore or remove an owner.
+- Adding an address nobody uses yet also invites it to the server, even with sign-up closed. That person still needs a
+  Claviger account with that address, and an owner must confirm them before they can read anything.
 - A banned owner who copied it can still do that until another owner rotates it. A token already made from the old key
   works until it ends, at most 1 hour later. So rotating it is part of offboarding an owner
   ([admin guide](../admin-guide.md#when-someone-leaves)).
@@ -41,12 +44,14 @@ The master password still unlocks the vault.
 ## Consequences
 
 - If Claviger is down nobody can sign in or renew. An outage does not sign people out.
-- After a ban, a token already issued works until it ends: its lifetime plus 30 seconds.
+- After a ban, the next renewal is refused at once, but a token already issued works until it ends: Claviger's token
+  lifetime (5 minutes when measured) plus 30 seconds.
 - Tokens issued by password or API key before the switch last up to 2 hours. Deauthorize sessions to end them at once.
-- An account that has a vault but no Claviger link cannot sign in while `SSO_SIGNUPS_MATCH_EMAIL=false`. Check for
-  such accounts before the switch.
+- An account that has a vault but no Claviger link cannot sign in while `SSO_SIGNUPS_MATCH_EMAIL=false`. With `true` it
+  can, but only if Claviger has the same address and has verified it. Check for such accounts before the switch.
+- A live-update connection opened before a ban can keep getting change notices (ids and dates, no contents).
 - The server cannot reach a copy on an offline device. Change the shared passwords that person could see.
-- `SSO_ONLY` can also be changed on the vault's admin page. Turning it off there reopens every door above.
+- Both settings can also be changed on the vault's admin page. Turning `SSO_ONLY` off there reopens every door above.
 - Staging keeps `SSO_ONLY` off: the store reviewers' account signs in with a password.
 
 ## Not decided here

@@ -35,12 +35,13 @@ and unreadable.
 
 ## When someone leaves
 
-1. Ban them in Claviger. With `SSO_ONLY` on, this closes every personal way in; a token already issued ends within
-   minutes. Where `SSO_ONLY` is off, also **Disable** them in the Users list.
+1. Ban them in Claviger. With `SSO_ONLY` on, this closes every personal way in; a token already issued ends about
+   5 minutes later (Claviger's token lifetime plus 30 seconds). Where `SSO_ONLY` is off, also **Disable** them in the Users list.
 2. Remove them from each organization, or have an owner do it.
 3. If they were an **owner** of an organization, another owner rotates its API key: web vault, organization
    **Settings**, **Organization info**, **Rotate API key**. A copied key can still add, remove and restore members
-   until then. An hour later, check the member and group lists for changes nobody made.
+   until then, and a token made from it lasts up to an hour more. After that hour, check the member and group lists and
+   the server's Users list for changes nobody made.
 4. Change the shared passwords they could see. Nothing reaches a copy on an offline phone or laptop.
 
 ## Single sign-on (SSO)
@@ -50,6 +51,7 @@ OIDC client at deploy. What you should know:
 
 - `SSO_ENABLED=true` turns it on. `SSO_ONLY=true` refuses password, passkey and personal API key sign-in, so everyone
   must come through Claviger. That is the policy for the shared server ([ADR 0003](adr/0003-sso-only.md)).
+  Keep `SSO_AUTH_ONLY_NOT_SESSION=false`, or a banned person's session keeps renewing.
 - To shut someone out: ban them in Claviger. Where `SSO_ONLY` is off, also use **Disable** in the Users list;
   **Deauthorize sessions** alone lets them sign in again with their password.
 - The master password still unlocks the vault, SSO or not. A new SSO user is asked to set one.

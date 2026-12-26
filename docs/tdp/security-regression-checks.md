@@ -28,3 +28,14 @@ Manual check on a staging server with `SSO_ENABLED=true`, `SSO_ONLY=false`:
 Playwright option: `playwright/tests/sso_login.spec.ts` already drives an SSO sign-in; a case that abandons the
 master-password step and then registers the same address through the API belongs there. Not written (no stack to run
 it against here).
+
+## SSO_ONLY: no personal way in that skips Claviger
+
+Code under test: the two refusing arms in `login` (`src/api/identity.rs`), `refresh_tokens` (`src/auth.rs`) and
+`src/tdp_sso_only.rs` ([ADR 0003](adr/0003-sso-only.md)). The unit tests do not cover the arm in `login`, so run this
+after every upstream sync and after any change to those files:
+
+```sh
+m4-run cargo build --features sqlite
+node scripts/tdp/sso-only-check.mjs <target folder>/debug/vaultwarden   # must end with "all passed"
+```

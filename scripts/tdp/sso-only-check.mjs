@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-// Proves on a real server that SSO_ONLY closes every way in that skips the provider (docs/tdp/adr/0003-sso-only.md).
+// Checks on a real server that SSO_ONLY refuses password, passkey and personal API key sign-in, and renewing a password
+// session (docs/tdp/adr/0003-sso-only.md). It has no provider, so it does not test an SSO session.
 // Starts the given binary twice on a throwaway SQLite folder: SSO_ONLY off (every door must open), then on.
 // Usage: cargo build --features sqlite && node scripts/tdp/sso-only-check.mjs <path/to/vaultwarden>
 // The keys it registers are fake: the server stores them but never uses them.
@@ -24,6 +25,7 @@ const port = await new Promise((ok) => {
 const url = `http://localhost:${port}`;
 let failed = 0;
 let child;
+let log = "";
 
 const check = (name, good, detail) => {
   if (!good) failed++;
@@ -50,10 +52,10 @@ async function start(ssoOnly) {
       SSO_CLIENT_SECRET: "test",
     },
   });
-  let log = "";
-  child.stdout.on("data", (d) => (log = (log + d).slice(-1500)));
+  log = "";
+  child.stdout.on("data", (d) => (log = (log + d).slice(-20000)));
   for (let i = 0; i < 100; i++) {
-    if (child.exitCode !== null) throw new Error(`server exited with ${child.exitCode}\n${log}`);
+    if (child.exitCode !== null) throw new Error(`server exited with ${child.exitCode}\n${log.slice(-1500)}`);
     if (await fetch(`${url}/alive`).then((r) => r.ok, () => false)) return;
     await new Promise((r) => setTimeout(r, 200));
   }
@@ -160,7 +162,7 @@ try {
   ])
     check(name, refused(r), show(r));
   const renewed = await refresh(before.json?.refresh_token);
-  check("renewing a password session refused", renewed.status === 400 && renewed.json?.error === "invalid_grant", show(renewed));
+  check("renewing a password session refused", renewed.status === 400 && renewed.json?.error === "invalid_grant" && log.includes("SSO is now required"), show(renewed));
   check("organization API key still works", opened(await orgKey(org.id, keyOfOrg)));
   const old = await call("/api/accounts/profile", undefined, before.json?.access_token);
   check("known limit: a token issued before the switch works until it ends", old.status === 200, String(old.status));
