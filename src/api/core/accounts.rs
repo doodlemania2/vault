@@ -532,6 +532,11 @@ async fn is_email_2fa_required(member_id: Option<MembershipId>, conn: &DbConn) -
 }
 
 pub async fn register(data: Json<RegisterData>, conn: DbConn) -> JsonResult {
+    // TDPVault (ADR 0003): it could never sign in with that password, and would take an invited person's place
+    if CONFIG.sso_enabled() && CONFIG.sso_only() {
+        err!("SSO sign-in is required")
+    }
+
     let data: RegisterData = data.into_inner();
     let email = data.email.to_lowercase();
 

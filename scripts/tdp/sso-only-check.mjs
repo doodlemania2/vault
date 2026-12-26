@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Checks on a real server that SSO_ONLY refuses password, passkey and personal API key sign-in, and renewing a password
-// session (docs/tdp/adr/0003-sso-only.md). It has no provider, so it does not test an SSO session.
+// Checks on a real server that SSO_ONLY refuses password, passkey and personal API key sign-in, renewing a password session
+// and registering with a password (docs/tdp/adr/0003-sso-only.md). It has no provider, so it does not test an SSO session.
 // Starts the given binary twice on a throwaway SQLite folder: SSO_ONLY off (every door must open), then on.
 // Usage: cargo build --features sqlite && node scripts/tdp/sso-only-check.mjs <path/to/vaultwarden>
 // The keys it registers are fake: the server stores them but never uses them.
@@ -117,6 +117,22 @@ const apiKey = (id, client_secret, scope = "api") =>
   token({ grant_type: "client_credentials", client_id: `user.${id}`, client_secret, scope, ...device });
 const orgKey = (id, client_secret) =>
   token({ grant_type: "client_credentials", client_id: `organization.${id}`, client_secret, scope: "api.organization" });
+async function register(email) {
+  const emailVerificationToken = must(
+    await call("/identity/accounts/register/send-verification-email", { email, name: "Test" }),
+    "verification token",
+  );
+  return call("/identity/accounts/register/finish", {
+    email,
+    emailVerificationToken,
+    masterPasswordHash: hash,
+    masterPasswordHint: null,
+    userSymmetricKey: enc,
+    userAsymmetricKeys: { publicKey: "pub", encryptedPrivateKey: enc },
+    kdf: 0,
+    kdfIterations: 600000,
+  });
+}
 const opened = (r) => r.status === 200 && !!r.json?.access_token;
 const refused = (r) => r.status === 400 && r.text.includes("SSO sign-in is required") && !r.json?.access_token;
 const must = (r, what) => {
@@ -126,23 +142,9 @@ const must = (r, what) => {
 
 try {
   await start(false);
-  const emailVerificationToken = must(
-    await call("/identity/accounts/register/send-verification-email", { email, name: "Test" }),
-    "verification token",
-  );
-  must(
-    await call("/identity/accounts/register/finish", {
-      email,
-      emailVerificationToken,
-      masterPasswordHash: hash,
-      masterPasswordHint: null,
-      userSymmetricKey: enc,
-      userAsymmetricKeys: { publicKey: "pub", encryptedPrivateKey: enc },
-      kdf: 0,
-      kdfIterations: 600000,
-    }),
-    "register",
-  );
+  must(await register(email), "register");
+  const clientSetting = async () => (await call("/api/config")).json?.settings?.tdpSsoOnly;
+  check("clients are told SSO_ONLY is off", (await clientSetting()) === false);
   const session = must(await password(), "password sign-in");
   const { id } = must(await call("/api/accounts/profile", undefined, session.access_token), "profile");
   const key = must(await call("/api/accounts/api-key", { masterPasswordHash: hash }, session.access_token), "API key").apiKey;
@@ -168,6 +170,7 @@ try {
 
   await start(true);
   console.log("SSO_ONLY=true");
+  check("clients are told SSO_ONLY is on", (await clientSetting()) === true);
   const show = (r) => `${r.status} ${r.json?.access_token ? "GOT A TOKEN" : (r.json?.message ?? r.json?.error ?? "")}`;
   for (const [name, r] of [
     ["password refused", await password()],
@@ -211,6 +214,21 @@ try {
   const gone = await admin("/config/delete", {});
   check("admin page can delete saved settings when that is safe", gone.status === 200 && !existsSync(saved), String(gone.status));
   check("password still refused after that", refused(await password()));
+
+  console.log("Someone invited, with sign-up closed: a password would keep them out of the provider's sign-in for good");
+  await stop();
+  const invited = "invited@test.invalid";
+  const closed = { ADMIN_TOKEN: both.ADMIN_TOKEN, SIGNUPS_ALLOWED: "false" };
+  await start(true, closed);
+  admin = await adminSession(both.ADMIN_TOKEN);
+  const invite = await admin("/invite", { email: invited });
+  check("admin can invite", invite.status === 200, String(invite.status));
+  const closedDoor = await register(invited);
+  check("registering with a password refused", refused(closedDoor), show(closedDoor));
+  await stop();
+  await start(false, closed);
+  const openDoor = await register(invited);
+  check("the invitation was not used up: it still works with SSO_ONLY off", openDoor.status === 200, show(openDoor));
 } catch (e) {
   failed++;
   console.log(`FAIL ${e.message}\n${log.slice(-1500)}`);
