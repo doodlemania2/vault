@@ -43,6 +43,8 @@ async function start(ssoOnly, extra = {}) {
     stdio: ["ignore", "pipe", "inherit"],
     env: {
       PATH: process.env.PATH,
+      // set by scripts/tdp/quality/coverage.sh
+      ...(process.env.LLVM_PROFILE_FILE && { LLVM_PROFILE_FILE: process.env.LLVM_PROFILE_FILE }),
       ROCKET_ADDRESS: "127.0.0.1",
       ROCKET_PORT: String(port),
       DOMAIN: url,
@@ -96,6 +98,13 @@ async function call(path, body, bearer) {
     json = undefined;
   }
   return { status: res.status, text, json };
+}
+
+async function adminSession(token) {
+  const login = await fetch(`${url}/admin`, { method: "POST", body: new URLSearchParams({ token }), redirect: "manual" });
+  const cookie = (login.headers.get("set-cookie") ?? "").split(";")[0];
+  return (path, body) =>
+    fetch(`${url}/admin${path}`, { method: "POST", headers: { cookie, "content-type": "application/json" }, body: JSON.stringify(body) });
 }
 
 const device = { device_identifier: randomUUID(), device_name: "check", device_type: "8" };
@@ -188,16 +197,20 @@ try {
   const saved = join(dir, "config.json");
   writeFileSync(saved, JSON.stringify({ sso_auth_only_not_session: false }));
   await start(true, both);
-  const login = await fetch(`${url}/admin`, { method: "POST", body: new URLSearchParams({ token: both.ADMIN_TOKEN }), redirect: "manual" });
-  const cookie = (login.headers.get("set-cookie") ?? "").split(";")[0];
-  const admin = (path, body) =>
-    fetch(`${url}/admin${path}`, { method: "POST", headers: { cookie, "content-type": "application/json" }, body: JSON.stringify(body) });
+  let admin = await adminSession(both.ADMIN_TOKEN);
   const same = await admin("/config", { sso_auth_only_not_session: false });
   check("admin page can save safe settings", same.status === 200, String(same.status));
   const save = await admin("/config", { sso_auth_only_not_session: true });
   check("admin page refuses to save both on", save.status === 400 && (await save.text()).includes(reason), String(save.status));
   const del = await admin("/config/delete", {});
   check("admin page refuses to delete the settings that keep it off", del.status === 400 && existsSync(saved), String(del.status));
+  await stop();
+
+  await start(true, { ADMIN_TOKEN: both.ADMIN_TOKEN });
+  admin = await adminSession(both.ADMIN_TOKEN);
+  const gone = await admin("/config/delete", {});
+  check("admin page can delete saved settings when that is safe", gone.status === 200 && !existsSync(saved), String(gone.status));
+  check("password still refused after that", refused(await password()));
 } catch (e) {
   failed++;
   console.log(`FAIL ${e.message}\n${log.slice(-1500)}`);
