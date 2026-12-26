@@ -189,14 +189,9 @@ jobs:
       - name: Install cargo-llvm-cov (exact version)
         if: steps.need.outputs.measure == 'true'
         run: cargo install --locked --version "${CARGO_LLVM_COV_VERSION}" cargo-llvm-cov
-      - name: Tests with coverage (fails on zero tests)
+      - name: Unit and end-to-end tests with coverage (fails on zero tests)
         if: steps.need.outputs.measure == 'true'
-        run: |
-          set -o pipefail
-          cargo llvm-cov --features postgresql --lcov --output-path lcov.info 2>&1 | tee cov.log
-          passed=$(grep -E '^test result: ok\.' cov.log | sed -E 's/.* ([0-9]+) passed.*/\1/' | awk '{s+=$1} END {print s+0}')
-          echo "tests passed: ${passed:-0}"
-          [ "${passed:-0}" -gt 0 ]
+        run: scripts/tdp/quality/coverage.sh
       - name: Changed-line coverage (85% of changed lines; line coverage only, lcov carries no branch data)
         if: steps.need.outputs.rust == 'true'
         run: python3 -I scripts/tdp/quality/changed-line-coverage.py --lcov lcov.info --base "${{ steps.need.outputs.base }}"

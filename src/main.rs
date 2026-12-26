@@ -63,6 +63,7 @@ mod sso_client;
 mod storage;
 mod tdp_hsts;
 mod tdp_otel;
+mod tdp_sso_only;
 mod util;
 
 use crate::api::{

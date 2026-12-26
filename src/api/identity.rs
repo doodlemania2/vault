@@ -82,6 +82,14 @@ async fn login(data: Form<ConnectData>, client_header: ClientHeaders, conn: DbCo
 
             password_login(data, &mut user_id, &conn, &client_header).await
         }
+        "client_credentials"
+            if crate::tdp_sso_only::refuses_api_key(
+                CONFIG.sso_enabled() && CONFIG.sso_only(),
+                data.scope.as_deref(),
+            ) =>
+        {
+            err!("SSO sign-in is required")
+        }
         "client_credentials" => {
             check_is_some(data.client_id.as_ref(), "client_id cannot be blank")?;
             check_is_some(data.client_secret.as_ref(), "client_secret cannot be blank")?;
