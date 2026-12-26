@@ -59,8 +59,9 @@ The master password still unlocks the vault.
 - An emergency access invitation for a new person still shows "Create account", which now ends in "SSO sign-in is
   required". They sign in through Claviger first, then open the link again.
 - `/api/config` tells our clients (`settings.tdpSsoOnly`), so the sign-in page only offers single sign-on.
+  `DOMAIN` must be exactly the address people use; otherwise clients ignore the setting and a password fails later.
 - Both settings can also be changed on the vault's admin page. Turning `SSO_ONLY` off there reopens every door above;
-  clients keep the settings for up to an hour, so their sign-in page follows later.
+  clients keep the settings for up to an hour, and an open sign-in page until it is reloaded.
 - Staging keeps `SSO_ONLY` off: the store reviewers' account signs in with a password.
 
 ## Not decided here
